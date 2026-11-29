@@ -449,6 +449,16 @@ const CAT=CAT_TXT.split("\n").map(l=>{const a=l.split("|");return{g:a[0],id:a[1]
 const EX={};CAT.forEach(x=>EX[x.id]=x);
 
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
+/* Atualização automática: se o navegador guardou uma versão antiga da página, recarrega a nova */
+const BUILD="20261129c";
+(async()=>{
+  try{
+    if(!/^https?:/.test(location.protocol))return;
+    const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+    const m=(await r.text()).match(/const BUILD="([^"]+)"/);
+    if(m&&m[1]!==BUILD&&!sessionStorage.getItem("wf_rl_"+m[1])){sessionStorage.setItem("wf_rl_"+m[1],"1");location.replace(location.pathname+"?v="+m[1])}
+  }catch(e){}
+})();
 const DB_KEY="wilfit_db_v1";
 const SES_KEY="wilfit_sb_v1";
 const DIRTY_KEY="wilfit_dirty_v1";
