@@ -76,9 +76,11 @@ h1{font-size:26px;font-weight:700}h2{font-size:20px;font-weight:700}h3{font-size
 .cd.fo{opacity:.45}.cd.ps{opacity:.4}.cd.tm{outline:1px solid var(--g)}.cd.hj b{color:var(--gt);text-decoration:underline}.cd.on{outline:2px solid var(--g);background:var(--el)}
 .cdot{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--g);vertical-align:-1px}
 .cdl{font-size:14px;display:grid;gap:4px;margin-bottom:6px}.cdl .mu{font-size:12px}
+#nova{position:fixed;top:0;left:0;right:0;z-index:95;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--g);color:#000;box-shadow:0 2px 12px var(--sh)}
+#nova .nt{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13px;line-height:1.25}#nova .nt b{font-size:14px}#nova .na{background:#000;color:#fff;border-radius:500px;padding:9px 14px;font-weight:700;font-size:13px;white-space:nowrap;text-decoration:none}#nova .nx{color:#000;font-size:16px;padding:6px}
 .btn:disabled{opacity:.45}
 textarea{font:inherit;font-size:16px;width:100%;background:var(--el);color:var(--tx);border:0;border-radius:8px;padding:12px;outline:0;resize:vertical;min-height:120px;line-height:1.4}
-.trx{border-top:1px solid var(--line);padding:10px 0 4px}.trx:first-of-type{border-top:0}.trx select{margin:6px 0 8px;padding-right:28px;text-overflow:ellipsis}.trx.rev select{outline:2px solid #E8A317}.trx.no select{outline:2px solid var(--red)}.trraw{font-size:12px;overflow-wrap:anywhere}
+.trx{border-top:1px solid var(--line);padding:10px 0 4px}.trx:first-of-type{border-top:0}.trx select{margin:6px 0 8px;padding-right:28px;text-overflow:ellipsis}.trx.rev select{outline:2px solid #E8A317}.trx.no select{outline:2px solid var(--red)}.trraw{font-size:12px;overflow-wrap:anywhere}.dsel{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.dsel .pill{padding:7px 11px}.dsel .pill.cf{outline:2px solid var(--red)}
 @media (max-width:360px){.cd{min-height:50px}.cd span{font-size:9px}}
 .dy i{display:block;width:5px;height:5px;border-radius:50%;margin:4px auto 0}.dy i.dt{background:var(--g)}
 .ex{padding:12px 0;border-top:1px solid var(--line)}.ex:first-child{border-top:0}
@@ -451,16 +453,29 @@ const CAT=CAT_TXT.split("\n").map(l=>{const a=l.split("|");return{g:a[0],id:a[1]
 const EX={};CAT.forEach(x=>EX[x.id]=x);
 
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
-/* Atualização automática: se o navegador guardou uma versão antiga da página, recarrega a nova */
-const BUILD="20261202a";
-(async()=>{
+/* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
+   A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
+const BUILD="20261202c";
+const NOVIDADE="Calendário de treinos e treinos novos enviados direto para você.";
+async function checarVersao(){
   try{
-    if(!/^https?:/.test(location.protocol))return;
+    if(!/^https?:/.test(location.protocol)||document.getElementById("nova"))return;
     const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});if(!r.ok)return;
-    const m=(await r.text()).match(/const BUILD="([^"]+)"/);
-    if(m&&m[1]!==BUILD&&!sessionStorage.getItem("wf_rl_"+m[1])){sessionStorage.setItem("wf_rl_"+m[1],"1");location.replace(location.pathname+"?v="+m[1])}
+    const t=await r.text(),m=t.match(/const BUILD="([^"]+)"/);
+    if(!m||m[1]===BUILD)return;
+    try{if(sessionStorage.getItem("wf_nova_"+m[1]))return}catch(e){}
+    const n=t.match(/const NOVIDADE="([^"]*)"/),d=document.createElement("div");
+    d.id="nova";d.setAttribute("role","status");
+    d.innerHTML='<div class="nt"><b>\u{1F195} Novidade dispon\u00edvel!</b><span></span></div><a class="na"></a><button class="nx" aria-label="Fechar">\u2715</button>';
+    d.querySelector("span").textContent=n?n[1]:"Uma nova vers\u00e3o do WilFit est\u00e1 pronta.";
+    const a=d.querySelector("a");a.textContent="Atualizar agora";a.href=location.pathname+"?v="+encodeURIComponent(m[1]);
+    d.querySelector(".nx").onclick=()=>{try{sessionStorage.setItem("wf_nova_"+m[1],"1")}catch(e){}d.remove()};
+    document.body.appendChild(d);
   }catch(e){}
-})();
+}
+setTimeout(checarVersao,2000);
+setInterval(()=>{if(!document.hidden)checarVersao()},600000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checarVersao,800)});
 const DB_KEY="wilfit_db_v1";
 const SES_KEY="wilfit_sb_v1";
 const DIRTY_KEY="wilfit_dirty_v1";
@@ -1989,7 +2004,7 @@ function modalAdm(){
     ${L.map(u=>`<div class="card row sp" style="flex-wrap:wrap">${u.foto?`<img class="av sm" src="${esc(avPub(u.foto,u.foto_v))}" alt="" onerror="this.remove()">`:`<span class="av ini sm">${esc(String(u.email||"?")[0].toUpperCase())}</span>`}<div style="min-width:0;flex:1 1 140px"><b style="overflow-wrap:anywhere">${esc(u.email||u.id)}</b><div class="mu">${esc(String(u.created_at||"").slice(0,10).split("-").reverse().join("/"))} · <span class="st ${u.approved?"ok":"no"}">${u.approved?"Aprovado":"Pendente"}</span></div></div>
     <div class="row" style="gap:6px;flex-shrink:0"><button class="btn" style="height:38px;padding:0 12px" data-a="admpwd" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Senha</button><button class="btn ${u.approved?"dng":"pri"}" style="height:38px;padding:0 14px" data-a="admset" data-v="${esc(u.id)}" data-ok="${u.approved?0:1}" ${A.busy?"disabled":""}>${u.approved?"Bloquear":"Aprovar"}</button></div></div>
     ${A.pid===u.id?`<div class="card" style="margin-top:6px"><label class="lbl">Nova senha para ${esc(u.email||"")}</label><input type="text" autocomplete="off" data-f="admnew" value="${esc(A.nova||"")}" placeholder="Mínimo 6 caracteres"><div class="g2"><button class="btn" data-a="admpwdx">Cancelar</button><button class="btn pri" data-a="admpwdok" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Salvar senha</button></div></div>`:""}`).join("")||'<p class="mu" style="margin-top:12px">Nenhum usuário ainda.</p>'}
-    ${L.some(u=>u.approved)?`<button class="btn pri w" style="margin-top:12px" data-a="trabrir">🏋️ Criar treino para alunas</button>`:""}
+    ${L.some(u=>u.approved)?`<button class="btn pri w" style="margin-top:12px" data-a="trabrir">🏋️ Criar treinos</button>`:""}
     <div class="g2"><button class="btn" data-a="admref">Atualizar</button><button class="btn dng" data-a="admclose">Sair do admin</button></div>`;
   }
   return `<div class="ov" data-a="admclose"><div class="sheet" role="dialog" aria-modal="true"><div class="row sp"><h2>Modo administrador</h2><button class="ib" data-a="admclose" aria-label="Fechar">✕</button></div>${corpo}</div></div>`;
@@ -2201,22 +2216,31 @@ const DIA_RX="segunda|terca|quarta|quinta|sexta|sabado|domingo|seg|ter|qua|qui|s
 const DIA_IDX={seg:0,ter:1,qua:2,qui:3,sex:4,sab:5,dom:6};
 const HEAD_RX=new RegExp("^[#*>\\s\u2022\\-\u2013\u2014]*("+DIA_RX+")\\b(?:\\s*-?\\s*feira)?\\s*(?:[:\\-\u2013\u2014|.]+\\s*|\\s+)?(.*)$");
 const REPS_RX="(\\d{1,3}(?:\\s*(?:-|\u2013)\\s*\\d{1,3}(?!\\d)(?!\\s*(?:s|seg|segundos|min)\\b)|\\s+(?:a|\u00e0)\\s+\\d{1,3}(?!\\d))?|falha|max\\w*)";
-/* Lê o texto do treino: "Segunda - Peito" + linhas "Supino reto 4x10 descanso 60s" */
+/* Lê o texto do treino. Cada treino começa com um título: um dia ("Segunda - Peito", "Seg e Qua: Pernas")
+   ou um nome livre ("Treino A", "Peito e Tríceps:"). Os dias da semana são escolhidos na prévia. */
+const DAYS_RX=new RegExp("^[#*>\\s\u2022\\-\u2013\u2014]*((?:(?:"+DIA_RX+")\\b(?:\\s*-?\\s*feira)?(?:\\s*[,/+&]\\s*|\\s+e\\s+)?)+)\\s*(?:[:\\-\u2013\u2014|.]+\\s*|\\s+)?(.*)$");
+const GEN_RX=/^[#*>\s\u2022\-\u2013\u2014]*(?:treino|ficha|sessao|dia)\b/;
+const SERIE_RX=/\d\s*[x\u00d7]\s*(?:\d|falha|max)|\d\s*s[e\u00e9]ries?/i;
+const limpaNome=s=>{s=s.replace(/^[\s:\-\u2013\u2014|.#*>\u2022]+/,"").replace(/[\s:\-\u2013\u2014|]+$/,"");const m=s.match(/^\((.*)\)$/);return m?m[1].trim():s};
 function parseTreino(txt){
   const dias=[],av=[];let cur=null;
+  const novo=(n,ds)=>{cur={n,dias:ds,ex:[]};dias.push(cur)};
   String(txt||"").split(/\r?\n/).forEach(raw=>{
     const line=raw.normalize("NFC").trim();if(!line)return;
-    const h=norm(line).match(HEAD_RX);
-    if(h){
-      const d=DIA_IDX[h[1].slice(0,3)];
-      let nome=line.slice(line.length-h[2].length).replace(/^[\s:\-\u2013\u2014|.]+/,"").replace(/[\s:\-\u2013\u2014|]+$/,"");
-      const m=nome.match(/^\((.*)\)$/);if(m)nome=m[1].trim();
-      cur=dias.find(x=>x.d===d);
-      if(!cur){cur={d,n:"",ex:[]};dias.push(cur)}
-      if(nome&&!cur.n)cur.n=nome;
+    const n=norm(line),h=n.match(DAYS_RX);
+    if(h&&!SERIE_RX.test(line)){
+      const ds=[];(h[1].match(new RegExp("("+DIA_RX+")\\b","g"))||[]).forEach(w=>{const d=DIA_IDX[w.slice(0,3)];if(ds.indexOf(d)<0)ds.push(d)});
+      const nome=limpaNome(line.slice(line.length-h[2].length));
+      if(cur&&!cur.ex.length&&!cur.dias.length){cur.dias=ds;if(nome&&!cur.n)cur.n=nome}
+      else novo(nome,ds);
       return;
     }
-    if(!cur){av.push("Linha ignorada (antes de um dia da semana): "+line.slice(0,60));return}
+    if(!SERIE_RX.test(line)&&(GEN_RX.test(n)||(!/\d/.test(line)&&/:\s*$/.test(line)))){
+      const nome=limpaNome(line);
+      if(cur&&!cur.ex.length&&!cur.n)cur.n=nome;else novo(nome,[]);
+      return;
+    }
+    if(!cur){av.push("Linha ignorada (antes do título de um treino): "+line.slice(0,60));return}
     let t=line.replace(/^[\s\-\u2013\u2014\u2022*\u00b7>]+/,"").replace(/^\d{1,2}\s*[.)]\s+/,"");
     let s=3,r="10-12",d=60,m1;
     if((m1=t.match(new RegExp("(\\d{1,2})\\s*[x\u00d7X]\\s*"+REPS_RX+"(\\s*(?:s|seg|segundos)\\b)?(\\s*(?:reps?|repeti[c\u00e7][o\u00f5]es)\\b)?","i")))){
@@ -2233,10 +2257,24 @@ function parseTreino(txt){
     const a=achaEx(nome);
     cur.ex.push({raw:nome,id:a.id,st:a.st,s:Math.min(20,Math.max(1,+s||3)),r:r.slice(0,12),d:Math.min(3600,Math.max(0,d))});
   });
-  dias.sort((a,b)=>a.d-b.d).forEach(x=>{if(!x.n)x.n="Treino de "+DN[x.d];if(!x.ex.length)av.push(DN[x.d]+": nenhum exercício encontrado.")});
+  dias.forEach((b,i)=>{
+    b.dias.sort((a,c)=>a-c);
+    if(!b.n)b.n=b.dias.length===1?"Treino de "+DN[b.dias[0]]:"Treino "+(i+1);
+    if(!b.ex.length)av.push(b.n+": nenhum exercício encontrado.");
+  });
   return{dias,av};
 }
-const trPlano=P=>({dias:P.dias.map(d=>({d:d.d,n:String(d.n||"").trim().slice(0,60)||("Treino de "+DN[d.d]),ex:d.ex.filter(e=>e.id&&EX[e.id]).map(e=>({id:e.id,s:e.s,r:e.r,d:e.d}))})).filter(d=>d.ex.length)});
+/* Dias da semana que mais de um treino quer ocupar */
+function trConflitos(P){const m={};P.dias.forEach((b,i)=>{if(!b.ex.some(e=>e.id))return;b.dias.forEach(d=>(m[d]=m[d]||[]).push(i))});return Object.keys(m).filter(d=>m[d].length>1).map(Number)}
+function trPlano(P){
+  const por={};
+  P.dias.forEach(b=>{
+    const ex=b.ex.filter(e=>e.id&&EX[e.id]).map(e=>({id:e.id,s:e.s,r:e.r,d:e.d}));
+    if(!ex.length)return;
+    b.dias.forEach(d=>{por[d]={d,n:String(b.n||"").trim().slice(0,60)||("Treino de "+DN[d]),ex}});
+  });
+  return{dias:Object.keys(por).map(Number).sort((a,b)=>a-b).map(d=>por[d])};
+}
 let TR_OPT="";
 const trOpts=()=>TR_OPT||(TR_OPT=(()=>{const g={};CAT.forEach(x=>(g[x.g]=g[x.g]||[]).push(x));return Object.keys(g).map(k=>`<optgroup label="${esc(k)}">${g[k].map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join("")}</optgroup>`).join("")})());
 function modalTr(A){
@@ -2244,20 +2282,26 @@ function modalTr(A){
   let h=`<button class="lk" style="margin:4px 0 0" data-a="trvolta">‹ Voltar à lista</button>`;
   if(T.msg)h+=`<p class="ok">${esc(T.msg)}</p>`;
   h+=`<p class="lbl" style="margin-top:12px">1. Escolha as alunas (${T.sel.length} selecionada${T.sel.length===1?"":"s"})</p><div class="pills">${ap.length?`<button class="pill" data-a="trtodas">${T.sel.length===ap.length?"Limpar":"Todas"}</button>`:""}${ap.map(u=>`<button class="pill ${T.sel.indexOf(u.id)>=0?"on":""}" data-a="trsel" data-v="${esc(u.id)}" title="${esc(u.email)}">${esc(String(u.email||"").split("@")[0])}</button>`).join("")||'<span class="mu">Nenhuma aluna aprovada ainda.</span>'}</div>`;
-  h+=`<label class="lbl" for="trt" style="margin-top:8px">2. Cole o texto do treino</label><textarea id="trt" data-f="trtxt" rows="8" placeholder="Segunda - Peito e Tríceps&#10;Supino reto 4x10 descanso 60s&#10;Crucifixo 3x12&#10;Terça - Costas&#10;Puxada frontal 4x10">${esc(T.txt)}</textarea>`;
+  h+=`<label class="lbl" for="trt" style="margin-top:8px">2. Cole o texto do treino</label><textarea id="trt" data-f="trtxt" rows="8" placeholder="Treino A - Peito e Tríceps&#10;Supino reto 4x10 descanso 60s&#10;Crucifixo 3x12&#10;Treino B - Costas&#10;Puxada frontal 4x10&#10;&#10;(ou comece cada treino com o dia: Segunda - Peito)">${esc(T.txt)}</textarea>`;
   h+=`<p class="err">${esc(A.err)}</p><button class="btn pri w" data-a="trler">Ler treino e ver a prévia</button>`;
   const P=T.prev;
   if(P&&P.dias.length){
     let ok=0,rev=0,no=0;P.dias.forEach(d=>d.ex.forEach(e=>{if(!e.id)no++;else if(e.st==="rev")rev++;else ok++}));
-    h+=`<p class="lbl" style="margin-top:16px">3. Confira antes de enviar</p><p class="mu" style="font-size:13px;margin:0 0 8px">${P.dias.length} dia(s) · ${ok} reconhecido(s)${rev?` · <b style="color:#E8A317">${rev} para revisar</b>`:""}${no?` · <b style="color:var(--red)">${no} sem exercício (serão ignorados)</b>`:""}</p>`;
+    const conf=trConflitos(P),plano=trPlano(P),semDia=P.dias.filter(b=>b.ex.some(e=>e.id)&&!b.dias.length).length;
+    h+=`<p class="lbl" style="margin-top:16px">3. Escolha os dias da semana e confira</p><p class="mu" style="font-size:13px;margin:0 0 8px">${P.dias.length} treino(s) · ${ok} exercício(s) reconhecido(s)${rev?` · <b style="color:#E8A317">${rev} para revisar</b>`:""}${no?` · <b style="color:var(--red)">${no} sem exercício (serão ignorados)</b>`:""}</p>`;
     if(P.av.length)h+=`<div class="card" style="margin:0 0 8px"><b style="font-size:13px">Avisos</b>${P.av.map(x=>`<div class="mu" style="font-size:12px">• ${esc(x)}</div>`).join("")}</div>`;
-    h+=P.dias.map((d,di)=>`<div class="card" style="margin:0 0 8px"><b>${DN[d.d]}</b><input data-f="trdn" data-di="${di}" value="${esc(d.n)}" aria-label="Nome do treino de ${DN[d.d]}" style="margin:6px 0">
-      ${d.ex.map((e,ei)=>`<div class="trx ${e.id?(e.st==="rev"?"rev":"ok"):"no"}"><div class="row sp"><span class="mu trraw">${e.id?(e.st==="rev"?"⚠":"✓"):"✕"} “${esc(e.raw)}”</span><button class="ib" data-a="trrm" data-di="${di}" data-ei="${ei}" aria-label="Remover">✕</button></div>
+    if(conf.length)h+=`<div class="card" style="margin:0 0 8px;outline:2px solid var(--red)"><b style="font-size:13px;color:var(--red)">Dia com dois treinos</b><div class="mu" style="font-size:12px">${conf.map(d=>DN[d]).join(", ")}: deixe cada dia com um treino só.</div></div>`;
+    h+=P.dias.map((b,di)=>`<div class="card" style="margin:0 0 8px"><input data-f="trdn" data-di="${di}" value="${esc(b.n)}" aria-label="Nome do treino" style="font-weight:700">
+      <p class="lbl" style="margin:10px 0 4px">Aplicar em quais dias?${b.dias.length?"":` <b style="color:var(--red)">escolha ao menos um</b>`}</p>
+      <div class="dsel">${DN.map((n,i)=>`<button class="pill ${b.dias.indexOf(i)>=0?"on":""} ${conf.indexOf(i)>=0&&b.dias.indexOf(i)>=0?"cf":""}" data-a="trdia" data-di="${di}" data-v="${i}" aria-pressed="${b.dias.indexOf(i)>=0}">${n}</button>`).join("")}</div>
+      ${b.ex.map((e,ei)=>`<div class="trx ${e.id?(e.st==="rev"?"rev":"ok"):"no"}"><div class="row sp"><span class="mu trraw">${e.id?(e.st==="rev"?"⚠":"✓"):"✕"} “${esc(e.raw)}”</span><button class="ib" data-a="trrm" data-di="${di}" data-ei="${ei}" aria-label="Remover">✕</button></div>
       <select data-f="trid" data-di="${di}" data-ei="${ei}" data-sel="${esc(e.id||"")}" aria-label="Exercício"><option value="">— escolher exercício —</option>${trOpts()}</select>
       <div class="g3"><div><label class="lbl">Séries</label><input type="number" inputmode="numeric" min="1" data-f="trex" data-k="s" data-di="${di}" data-ei="${ei}" value="${e.s}"></div><div><label class="lbl">Repetições</label><input data-f="trex" data-k="r" data-di="${di}" data-ei="${ei}" value="${esc(e.r)}"></div><div><label class="lbl">Descanso (s)</label><input type="number" inputmode="numeric" min="0" data-f="trex" data-k="d" data-di="${di}" data-ei="${ei}" value="${e.d}"></div></div></div>`).join("")}</div>`).join("");
     const nome=T.sel.length?T.sel.map(id=>{const u=A.users.find(x=>x.id===id);return u?String(u.email).split("@")[0]:""}).filter(Boolean).join(", "):"";
-    h+=`<div class="card" style="margin:4px 0 8px"><b style="font-size:13px">Ao enviar</b><p class="mu" style="font-size:13px;margin:4px 0 0">O treino semanal atual de <b style="color:var(--tx)">${T.sel.length?esc(nome):"(nenhuma aluna escolhida)"}</b> será <b style="color:var(--tx)">substituído</b> por este, e as cópias já planejadas para as próximas semanas serão apagadas. O que ela já treinou continua no histórico.</p></div>
-    <button class="btn ${T.conf?"dng":"pri"} w" data-a="trenviar" ${A.busy||!T.sel.length||ok+rev===0?"disabled":""}>${A.busy?"Enviando…":(T.conf?`Toque de novo para confirmar o envio a ${T.sel.length} aluna(s)`:`Enviar para ${T.sel.length||"0"} aluna(s)`)}</button>`;
+    const diasTxt=plano.dias.map(x=>DN[x.d]).join(", ");
+    const pode=!A.busy&&T.sel.length&&ok+rev>0&&plano.dias.length&&!conf.length;
+    h+=`<div class="card" style="margin:4px 0 8px"><b style="font-size:13px">Ao enviar</b><p class="mu" style="font-size:13px;margin:4px 0 0">${diasTxt?`Dias com treino: <b style="color:var(--tx)">${diasTxt}</b>. `:"<b style=\"color:var(--red)\">Nenhum dia escolhido ainda.</b> "}${semDia?`${semDia} treino(s) sem dia não serão enviados. `:""}O treino semanal atual de <b style="color:var(--tx)">${T.sel.length?esc(nome):"(nenhuma aluna escolhida)"}</b> será <b style="color:var(--tx)">substituído</b> por este, e as cópias já planejadas para as próximas semanas serão apagadas. O que ela já treinou continua no histórico.</p></div>
+    <button class="btn ${T.conf?"dng":"pri"} w" data-a="trenviar" ${pode?"":"disabled"}>${A.busy?"Enviando…":(T.conf?`Toque de novo para confirmar o envio a ${T.sel.length} aluna(s)`:`Enviar para ${T.sel.length||"0"} aluna(s)`)}</button>`;
   }
   return h;
 }
@@ -2269,6 +2313,7 @@ const TRA={
   trsel(el){const T=S.adm.tr,id=el.dataset.v,i=T.sel.indexOf(id);if(i<0)T.sel.push(id);else T.sel.splice(i,1);T.conf=false},
   trtodas(){const T=S.adm.tr,ap=S.adm.users.filter(u=>u.approved).map(u=>u.id);T.sel=T.sel.length===ap.length?[]:ap;T.conf=false},
   trler(){const T=S.adm.tr;T.msg="";T.conf=false;T.prev=parseTreino(T.txt);S.adm.err=T.prev.dias.length?"":"Não achei nenhum dia da semana no texto. Comece cada treino com o dia, por exemplo: Segunda - Peito."},
+  trdia(el){const T=S.adm.tr,b=T.prev.dias[+el.dataset.di],d=+el.dataset.v,i=b.dias.indexOf(d);if(i<0){b.dias.push(d);b.dias.sort((x,y)=>x-y)}else b.dias.splice(i,1);T.conf=false},
   trrm(el){const T=S.adm.tr;T.prev.dias[+el.dataset.di].ex.splice(+el.dataset.ei,1);T.conf=false},
   trenviar(){trEnviar()}
 };
