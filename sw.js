@@ -1,19 +1,32 @@
-/* WilFit: guarda no aparelho as fotos leves dos exercícios (carregam na hora nas próximas vezes).
-   Só cuida das imagens de img/p e img/m; o app em si sempre vem atualizado da rede. */
-const CACHE = "wilfit-fotos-v1";
+/* WilFit: (1) guarda as fotos leves dos exercícios; (2) deixa o app abrir mesmo com internet ruim ou sem sinal.
+   O app sempre tenta a versão mais nova da rede primeiro. */
+const FOTOS = "wilfit-fotos-v1", CASCA = "wilfit-app-v1";
+const RAIZ = new URL("./", self.location).href;
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== FOTOS && k !== CASCA) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener("fetch", e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== self.location.origin || !/\/img\/(p|m)\/[^/]+\.webp$/.test(u.pathname)) return;
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const salvo = await c.match(e.request);
+  const rq = e.request, u = new URL(rq.url);
+  if (rq.method !== "GET" || u.origin !== self.location.origin) return;
+  /* página do app: rede primeiro; se a rede demorar mais de 4 s ou falhar, abre a última versão guardada */
+  if (rq.mode === "navigate" && u.href.startsWith(RAIZ)) {
+    e.respondWith((async () => {
+      const c = await caches.open(CASCA);
+      const rede = fetch(rq.url, { cache: "no-cache" }).then(r => { if (r.ok) c.put(RAIZ, r.clone()); return r; });
+      const salvo = await c.match(RAIZ);
+      if (!salvo) return rede;
+      return Promise.race([rede, new Promise(ok => setTimeout(() => ok(salvo), 4000))]).catch(() => salvo);
+    })());
+    return;
+  }
+  if (!/\/img\/(p|m)\/[^/]+\.webp$/.test(u.pathname)) return;
+  e.respondWith(caches.open(FOTOS).then(async c => {
+    const salvo = await c.match(rq);
     if (salvo) return salvo;
-    const r = await fetch(e.request);
-    if (r.ok) c.put(e.request, r.clone());
+    const r = await fetch(rq);
+    if (r.ok) c.put(rq, r.clone());
     return r;
   }));
 });
