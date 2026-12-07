@@ -215,7 +215,7 @@ ol.steps{padding-left:20px;font-size:14px;line-height:1.6;color:var(--tx2)}
 .glk i{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--g)}
 .gtit{font-size:15px}
 .graf{width:100%;height:auto;display:block;color:var(--tx);margin-top:6px}
-.wks{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:8px}.wk{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}.wk i{display:block;width:100%;background:var(--g);border-radius:4px 4px 0 0}.wk span{font-size:9px;color:var(--mu)}
+.wks{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:8px}.wkb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}.wkb i{display:block;width:100%;background:var(--g);border-radius:4px 4px 0 0}.wkb span{font-size:9px;color:var(--mu)}
 .mes{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:14px}
 .rrot{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
 .gps.plan .gctl{max-height:60vh}
@@ -479,8 +479,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261206a";
-const NOVIDADE="Cardio renovado: mapa real com ponto em movimento, rota colorida pelo ritmo, pausa automática, aviso por km, resumo ao finalizar, histórico por mês, meta semanal e criação de rotas no mapa.";
+const BUILD="20261207a";
+const NOVIDADE="Correção dos dias da semana na tela inicial. Cardio renovado: mapa real com ponto em movimento, rota colorida pelo ritmo, pausa automática, aviso por km, resumo ao finalizar, histórico por mês, meta semanal e criação de rotas no mapa.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol)||document.getElementById("nova"))return;
@@ -1385,7 +1385,7 @@ const metaTxt=(v,t)=>t==="km"?nf(v,1)+" km":t==="sess"?Math.round(v)+" sessões"
 function cardioMetaHtml(){
   const m=U().cmeta,t=m.tipo||"min",sem=cardioSemanas(8),at=sem[sem.length-1],v=metaVal(at,t),alvo=+m.val||0,pc=alvo>0?Math.min(100,Math.round(v/alvo*100)):0;
   const mx=Math.max(1,alvo,...sem.map(w=>metaVal(w,t)));
-  const bars=sem.map((w,i)=>{const h=Math.max(2,Math.round(metaVal(w,t)/mx*64)),cur=i===sem.length-1;return`<div class="wk"><i style="height:${h}px;${cur?"":"opacity:.55"}"></i><span>${w.ini.slice(8)}/${w.ini.slice(5,7)}</span></div>`}).join("");
+  const bars=sem.map((w,i)=>{const h=Math.max(2,Math.round(metaVal(w,t)/mx*64)),cur=i===sem.length-1;return`<div class="wkb"><i style="height:${h}px;${cur?"":"opacity:.55"}"></i><span>${w.ini.slice(8)}/${w.ini.slice(5,7)}</span></div>`}).join("");
   const linhaMeta=alvo>0?`<div class="bar" style="margin:8px 0 4px"><i style="width:${pc}%"></i></div><div class="row sp"><b>${metaTxt(v,t)} <span class="mu" style="font-weight:400">de ${metaTxt(alvo,t)}</span></b><span class="${pc>=100?"tag-done":"mu"}">${pc>=100?"Meta batida 🎉":pc+"%"}</span></div>`:`<p class="mu" style="margin:6px 0">Defina uma meta para acompanhar sua semana (segunda a domingo). Referência da OMS: 150 min de atividade por semana.</p>`;
   return`<div class="card"><span class="lab">🎯 Meta da semana</span>${linhaMeta}
   <div class="pills" style="margin-top:10px">${CMETA.map(a=>`<button class="pill ${t===a[0]?"on":""}" data-a="cmetat" data-v="${a[0]}">${a[1]}</button>`).join("")}<input style="width:92px;min-height:36px;padding:0 10px" type="number" inputmode="decimal" min="0" data-f="cmeta" data-k="val" value="${alvo||""}" placeholder="Meta" aria-label="Valor da meta semanal"></div>
