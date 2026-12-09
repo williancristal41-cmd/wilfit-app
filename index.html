@@ -214,6 +214,7 @@ ol.steps{padding-left:20px;font-size:14px;line-height:1.6;color:var(--tx2)}
 .glk span{display:block;font-size:12px;font-weight:500;color:var(--mu);margin-top:4px}
 .glk i{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--g)}
 .gtit{font-size:15px}
+.nota{width:64px;height:64px;border-radius:50%;border:4px solid var(--g);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}.nota b{font-size:20px;line-height:1}.nota span{font-size:10px;color:var(--mu)}
 .graf{width:100%;height:auto;display:block;color:var(--tx);margin-top:6px}
 .wks{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:8px}.wkb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%}.wkb i{display:block;width:100%;background:var(--g);border-radius:4px 4px 0 0}.wkb span{font-size:9px;color:var(--mu)}
 .mes{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:14px}
@@ -479,11 +480,11 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261209b";
-const NOVIDADE="O app agora se atualiza sozinho quando sai versão nova. Para a treinadora: ver e editar o treino de cada aluna no painel admin.";
+const BUILD="20261209c";
+const NOVIDADE="Nova avaliação semanal na aba Perfil: nota da semana, pontos fortes, o que melhorar e registro de peso. E agora o app se atualiza sozinho e avisa o que mudou.";
 async function checarVersao(){
   try{
-    if(!/^https?:/.test(location.protocol)||document.getElementById("nova"))return;
+    if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
     const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});if(!r.ok)return;
     const t=await r.text(),m=t.match(/const BUILD="([^"]+)"/);
     if(!m||m[1]===BUILD)return;
@@ -498,10 +499,25 @@ async function checarVersao(){
     d.querySelector("span").textContent=n?n[1]:"Uma nova vers\u00e3o do WilFit est\u00e1 pronta.";
     const a=d.querySelector("a");a.textContent="Atualizar agora";a.href=location.pathname+"?v="+encodeURIComponent(m[1]);
     d.querySelector(".nx").onclick=()=>{try{sessionStorage.setItem("wf_nova_"+m[1],"1")}catch(e){}d.remove()};
+    {const v=document.getElementById("nova");if(v)v.remove()}document.body.appendChild(d);
+  }catch(e){}
+}
+
+/* depois de atualizar, mostra uma vez o que mudou nesta versão */
+function mostrarNovidadeAtual(){
+  try{
+    if(localStorage.getItem("wilfit_visto_build")===BUILD||document.getElementById("nova"))return;
+    const d=document.createElement("div");d.id="nova";d.setAttribute("role","status");
+    d.innerHTML='<div class="nt"><b>\u2728 App atualizado!</b><span></span></div><a class="na" href="#" role="button">Entendi</a><button class="nx" aria-label="Fechar">\u2715</button>';
+    d.querySelector("span").textContent=NOVIDADE;
+    const ok=e=>{if(e)e.preventDefault();try{localStorage.setItem("wilfit_visto_build",BUILD)}catch(x){}d.remove()};
+    d.querySelector("a").onclick=ok;d.querySelector(".nx").onclick=ok;
     document.body.appendChild(d);
   }catch(e){}
 }
+setTimeout(mostrarNovidadeAtual,1200);
 setTimeout(checarVersao,2000);
+try{if(/[?&]adm=1/.test(location.search)){history.replaceState(null,"",location.pathname);setTimeout(()=>{if(typeof S!=="undefined"&&!S.adm){S.adm={step:"pw",pw:"",users:[],err:"",busy:false};R()}},600)}}catch(e){}
 setInterval(()=>{if(!document.hidden)checarVersao()},180000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checarVersao,800)});
 const DB_KEY="wilfit_db_v1";
@@ -516,6 +532,7 @@ function fixUser(o){
   if(!o.cal||typeof o.cal!=="object"||Array.isArray(o.cal))o.cal={}; /* treinos por data (semanas futuras, cópias): {iso:{n,ex}} ou {off:1} */
   if(!Array.isArray(o.tapl))o.tapl=[]; /* ids de treinos enviados pelo admin já aplicados */
   if(!Array.isArray(o.cardio))o.cardio=[];
+  if(!o.pesos||typeof o.pesos!=='object'||Array.isArray(o.pesos))o.pesos={}; /* peso semanal: {segunda-iso: kg} */
   if(!Array.isArray(o.rotas))o.rotas=[]; /* rotas planejadas no mapa: {id,nome,pts:'polyline',km} */
   if(!o.cmeta||typeof o.cmeta!=='object')o.cmeta={tipo:'min',val:0}; /* meta semanal de cardio */
   if(!o.hist||typeof o.hist!=="object")o.hist={};
@@ -2302,12 +2319,102 @@ function repetir(){
   return c;
 }
 
+/* ---------- Avaliação semanal do aluno (aba Perfil) ---------- */
+function semanaDados(ini){ /* ini = segunda-feira (Date) */
+  const u=U(),hoje=isoLocal(new Date()),dias=[];
+  for(let i=0;i<7;i++){const d=new Date(ini);d.setDate(d.getDate()+i);dias.push(isoLocal(d))}
+  const r={ini:dias[0],fim:dias[6],plan:0,planSer:0,feitos:0,compl:0,ser:0,ativos:0,cMin:0,cKm:0,cN:0,parcial:dias[6]>=hoje};
+  dias.forEach(iso=>{if(iso>hoje)return;const p=planDe(iso),h=u.hist[iso];
+    if(p&&p.ex&&p.ex.length){r.plan++;r.planSer+=p.ex.reduce((a,e)=>a+(+e.s||0),0)}
+    if(h&&h.s>0){r.feitos++;r.ser+=+h.s||0;if(h.c)r.compl++}});
+  u.cardio.forEach(c=>{if(c.date>=r.ini&&c.date<=r.fim&&c.date<=hoje){r.cN++;r.cMin+=+c.min||0;r.cKm+=+c.km||0}});
+  dias.forEach(iso=>{if(iso<=hoje&&((u.hist[iso]&&u.hist[iso].s>0)||u.cardio.some(c=>c.date===iso)))r.ativos++});
+  const ader=r.planSer?Math.min(1,r.ser/r.planSer):(r.feitos?1:0);
+  const freq=r.plan?Math.min(1,r.feitos/r.plan):Math.min(1,r.ativos/3);
+  const meta=(u.cmeta&&u.cmeta.tipo==="min"&&+u.cmeta.val)||90,card=Math.min(1,r.cMin/meta);
+  r.ader=ader;r.freq=freq;r.card=card;
+  r.nota=(r.plan||r.ativos||r.cN)?Math.round((ader*.5+freq*.3+card*.2)*100)/10:0;
+  return r;
+}
+function segDe(n){const d=segIni(new Date());d.setDate(d.getDate()-7*n);return d}
+function avalTexto(a,b){ /* a = semana avaliada, b = semana anterior */
+  const n=coachNome0(),Ns=n?n+", ":"",pos=[],mel=[];
+  if(a.plan){if(a.feitos>=a.plan)pos.push("fez todos os "+a.plan+" treinos planejados");else if(a.feitos)mel.push("fez "+a.feitos+" de "+a.plan+" treinos planejados");else mel.push("não registrou nenhum dos "+a.plan+" treinos planejados")}
+  else if(a.feitos)pos.push("treinou "+a.feitos+" dia"+(a.feitos>1?"s":"")+" mesmo sem treino marcado");
+  if(a.planSer&&a.ader>=.9)pos.push("concluiu "+Math.round(a.ader*100)+"% das séries");else if(a.planSer&&a.ser)mel.push("concluiu "+Math.round(a.ader*100)+"% das séries");
+  if(a.compl)pos.push(a.compl+" treino"+(a.compl>1?"s":"")+" completo"+(a.compl>1?"s":""));
+  if(a.cN)pos.push(a.cN+" sessão"+(a.cN>1?"ões":"")+" de cardio ("+durFmt(a.cMin)+(a.cKm?", "+nf(a.cKm,1)+" km":"")+")");else mel.push("faltou cardio: tente ao menos 2 sessões de 20 a 30 minutos");
+  if(b&&(b.ser||b.cMin)){if(a.ser>b.ser*1.1)pos.push("fez mais séries que na semana anterior ("+a.ser+" contra "+b.ser+")");else if(a.ser<b.ser*.8)mel.push("fez menos séries que na semana anterior ("+a.ser+" contra "+b.ser+")")}
+  const N=a.nota;
+  const tit=N>=9?"Semana excelente! 🏆":N>=7?"Semana muito boa! 💪":N>=5?"Semana boa 👍":N>0?"Dá pra melhorar 🙂":"Semana parada 💤";
+  const abre=N>=9?`${Ns}que semana! Você está construindo um hábito de verdade.`:N>=7?`${Ns}mandou bem! Continua nesse ritmo que o resultado aparece.`:N>=5?`${Ns}foi uma semana boa. Com um pouquinho mais de constância você chega longe.`:N>0?`${Ns}a semana foi corrida, né? Sem culpa: o importante é voltar e manter o foco.`:`${Ns}não houve treino registrado. Que tal recomeçar com um treino leve hoje?`;
+  const dica=N>=9?"Próximo passo: tente aumentar um pouco a carga nos exercícios principais.":a.plan&&a.feitos<a.plan?"Dica: deixe a roupa de treino separada e marque um horário fixo para os dias de treino.":!a.cN?"Dica: uma caminhada de 30 minutos já conta como cardio.":"Dica: capriche no sono e na hidratação para recuperar melhor.";
+  return{tit,abre,pos,mel,dica};
+}
+function avalCard(){
+  const u=U(),atual=semanaDados(segDe(0)),pass=semanaDados(segDe(1)),ante=semanaDados(segDe(2));
+  const ex=avalTexto(pass,ante),hist=[1,2,3,4].map(i=>semanaDados(segDe(i)));
+  const cor=v=>v>=7?"var(--g)":v>=5?"#E8B931":"#E5484D";
+  const barra=(l,v)=>`<div class="row sp" style="font-size:12px;margin-top:6px"><span>${l}</span><b>${Math.round(v*100)}%</b></div><div class="bar" style="margin:3px 0 0"><i style="width:${Math.round(v*100)}%"></i></div>`;
+  const pesos=u.pesos||{},pk=Object.keys(pesos).sort(),pA=pesos[pass.ini],pAnt=pk.filter(k=>k<pass.ini).pop(),pAtual=pesos[atual.ini];
+  const pesoLinha=pAtual?`Peso registrado nesta semana: <b>${nf(pAtual,1)} kg</b>${pk.filter(k=>k<atual.ini).length?` (${(pAtual-pesos[pk.filter(k=>k<atual.ini).pop()]>=0?"+":"")+nf(pAtual-pesos[pk.filter(k=>k<atual.ini).pop()],1)} kg em relação à última pesagem)`:""}`:"Registre seu peso uma vez por semana para acompanhar a evolução.";
+  return`<div class="card"><span class="lab">📊 Avaliação semanal</span>
+  <p class="mu" style="font-size:12px;margin:2px 0 8px">Semana de ${dataBR(pass.ini).slice(0,5)} a ${dataBR(pass.fim).slice(0,5)}</p>
+  <div class="row" style="gap:12px;align-items:center"><div class="nota" style="border-color:${cor(pass.nota)}"><b>${nf(pass.nota,1)}</b><span>nota</span></div><div style="flex:1;min-width:0"><b>${ex.tit}</b><p style="margin:4px 0 0;font-size:14px;line-height:1.45">${esc(ex.abre)}</p></div></div>
+  ${barra("Treinos feitos ("+pass.feitos+"/"+(pass.plan||pass.feitos||0)+")",pass.freq)}${barra("Séries concluídas ("+pass.ser+"/"+(pass.planSer||pass.ser||0)+")",pass.ader)}${barra("Cardio ("+durFmt(pass.cMin)+")",pass.card)}
+  ${ex.pos.length?`<p style="margin:10px 0 0;font-size:13px"><b>✅ Pontos fortes:</b> ${esc(ex.pos.join("; "))}.</p>`:""}
+  ${ex.mel.length?`<p style="margin:6px 0 0;font-size:13px"><b>🎯 Para melhorar:</b> ${esc(ex.mel.join("; "))}.</p>`:""}
+  <p class="mu" style="margin:6px 0 0;font-size:13px">💡 ${esc(ex.dica)}</p>
+  <span class="lab" style="display:block;margin-top:14px">Semana atual (em andamento)</span>
+  <p style="font-size:13px;margin:4px 0 0">${atual.feitos} treino${atual.feitos!==1?"s":""}${atual.plan?" de "+atual.plan+" planejados até hoje":""} · ${atual.ser} séries · ${durFmt(atual.cMin)} de cardio</p>
+  <span class="lab" style="display:block;margin-top:14px">Últimas semanas</span>
+  <div class="wks" style="height:74px">${hist.slice().reverse().map(w=>`<div class="wkb"><b style="font-size:11px">${w.nota?nf(w.nota,1):"–"}</b><i style="height:${Math.max(3,Math.round(w.nota*5))}px;background:${cor(w.nota)}"></i><span>${dataBR(w.ini).slice(0,5)}</span></div>`).join("")}</div>
+  <span class="lab" style="display:block;margin-top:14px">⚖️ Peso da semana</span>
+  <p class="mu" style="font-size:13px;margin:4px 0 6px">${pesoLinha}</p>
+  <div class="row" style="gap:8px"><input type="number" inputmode="decimal" step="0.1" min="20" max="400" data-f="pesosem" value="${pAtual?esc(String(pAtual)):""}" placeholder="Peso em kg" style="flex:1"><button class="btn pri" data-a="pesosem">Salvar</button></div>
+  </div>`;
+}
+
+/* ---------- Admin: aviso de cadastro novo ---------- */
+const ADMDEV_KEY="wilfit_admdev";
+const admDev=()=>{try{return localStorage.getItem(ADMDEV_KEY)==="1"}catch(e){return false}};
+let PEND_N=0;
+async function checarPendentes(){
+  if(!admDev()||document.hidden)return;
+  try{const n=+(await rpc("wilfit_pendentes",{}))||0;
+    if(n!==PEND_N){PEND_N=n;const ae=document.activeElement;if(!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))R()}}catch(e){}
+}
+const pendBanner=()=>PEND_N>0&&!S.adm?`<div class="card shok" style="border-color:#E8B931"><span>🔔 ${PEND_N} cadastro${PEND_N>1?"s":""} aguardando sua aprovação</span><button class="btn pri" style="height:36px" data-a="adm">Aprovar</button></div>`:"";
+async function pushAtivar(){
+  const A=S.adm;if(!A)return;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){A.pmsg="Este navegador não aceita notificações. No iPhone, adicione o WilFit à tela de início e abra por lá.";Rk();return}
+  A.pbusy=true;A.pmsg="";Rk();
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted"){A.pmsg="Notificações bloqueadas. Libere nas configurações do navegador para este site.";return}
+    const reg=await navigator.serviceWorker.ready;
+    const pub=await rpc("wilfit_vapid_pub",{});const k=String(pub).replace(/-/g,"+").replace(/_/g,"/"),raw=atob(k+"===".slice((k.length+3)%4));
+    const key=new Uint8Array([...raw].map(c=>c.charCodeAt(0)));
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    const j=await rpc("wilfit_admin_push",{pw:A.pw,sub:sub.toJSON()});
+    if(j.erro){A.pmsg="Não foi possível ativar ("+j.erro+").";return}
+    try{localStorage.setItem("wilfit_push_ok","1")}catch(e){}
+    A.pmsg="✓ Notificações ativadas neste aparelho. Você será avisado a cada cadastro novo.";
+  }catch(e){A.pmsg="Não foi possível ativar as notificações: "+((e&&e.message)||e&&e.msg||"erro")}
+  finally{A.pbusy=false;Rk()}
+}
+const pushCard=A=>{let on=false;try{on=localStorage.getItem("wilfit_push_ok")==="1"&&Notification.permission==="granted"}catch(e){}
+  return`<div class="card"><b>🔔 Avisos de cadastro novo</b><p class="mu" style="font-size:13px;margin:4px 0 8px">${on?"Ativados neste aparelho.":"Receba uma notificação no celular sempre que uma aluna nova se cadastrar."}</p>${A.pmsg?`<p style="font-size:13px;margin:0 0 8px">${esc(A.pmsg)}</p>`:""}<button class="btn ${on?"":"pri"} w" data-a="pushon" ${A.pbusy?"disabled":""}>${A.pbusy?"Ativando…":on?"Reativar neste aparelho":"Ativar notificações neste aparelho"}</button></div>`};
+setInterval(checarPendentes,60000);setTimeout(checarPendentes,3000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checarPendentes,500)});
+
 /* ---------- Telas ---------- */
 function vLogin(){
   return `<div class="login">
   <div class="tbl">${toolBtns()}</div>
   <div class="logo" style="font-size:40px;text-align:center">Wil<span>Fit</span></div>
-  ${netBar()}
+  ${netBar()}${pendBanner()}
   <div class="tabs"><button class="${S.aba==="entrar"?"on":""}" data-a="aba" data-v="entrar">Entrar</button><button class="${S.aba==="cad"?"on":""}" data-a="aba" data-v="cad">Criar conta</button></div>
   <label class="lbl" for="em">E-mail</label><input id="em" type="email" autocomplete="email" data-f="em" value="${esc(S.form.em)}" placeholder="seuemail@exemplo.com">
   <label class="lbl" for="pw" style="margin-top:10px">Senha</label><input id="pw" type="password" autocomplete="${S.aba==="cad"?"new-password":"current-password"}" data-f="pw" value="${esc(S.form.pw)}" placeholder="${S.aba==="cad"?"Mínimo 6 caracteres":"Sua senha"}">
@@ -2348,6 +2455,7 @@ function modalAdm(){
     <div class="row" style="gap:6px;flex-shrink:0">${u.approved?`<button class="btn" style="height:38px;padding:0 12px" data-a="edabrir" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>🏋️ Treinos</button>`:""}<button class="btn" style="height:38px;padding:0 12px" data-a="admpwd" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Senha</button><button class="btn ${u.approved?"dng":"pri"}" style="height:38px;padding:0 14px" data-a="admset" data-v="${esc(u.id)}" data-ok="${u.approved?0:1}" ${A.busy?"disabled":""}>${u.approved?"Bloquear":"Aprovar"}</button></div></div>
     ${A.pid===u.id?`<div class="card" style="margin-top:6px"><label class="lbl">Nova senha para ${esc(u.email||"")}</label><input type="text" autocomplete="off" data-f="admnew" value="${esc(A.nova||"")}" placeholder="Mínimo 6 caracteres"><div class="g2"><button class="btn" data-a="admpwdx">Cancelar</button><button class="btn pri" data-a="admpwdok" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Salvar senha</button></div></div>`:""}`).join("")||'<p class="mu" style="margin-top:12px">Nenhum usuário ainda.</p>'}
     ${L.some(u=>u.approved)?`<button class="btn pri w" style="margin-top:12px" data-a="trabrir">🏋️ Criar treinos</button>`:""}
+    ${pushCard(A)}
     <div class="g2"><button class="btn" data-a="admref">Atualizar</button><button class="btn dng" data-a="admclose">Sair do admin</button></div>`;
   }
   return `<div class="ov" data-a="admclose"><div class="sheet" role="dialog" aria-modal="true"><div class="row sp"><h2>Modo administrador</h2><button class="ib" data-a="admclose" aria-label="Fechar">✕</button></div>${corpo}</div></div>`;
@@ -2364,7 +2472,7 @@ function vHome(){
     ${p.ex.map(e=>{const c=doneN(S.dia,e);return `<div class="ex"><div class="row sp"><div class="exh">${exThumb(e.id)}<div style="min-width:0;flex:1">${exNome(e.id)}<div class="mu" style="font-size:12px">${e.s} × ${esc(e.r)} · descanso ${e.d}s</div></div></div><span class="${c===e.s?"tag-done":"mu"}" style="flex-shrink:0">${c}/${e.s}${c===e.s?" ✓":""}</span></div>${serieChips(S.dia,e)}</div>`}).join("")}
     ${feitas?`<button class="btn w" style="margin-top:12px" data-a="shtreino">📤 Compartilhar treino</button>`:""}
     </div>`;
-  return `<div class="hello"><button data-a="tab" data-v="prf" aria-label="Abrir perfil" style="padding:0;border-radius:50%">${avHtml()}</button><div style="min-width:0">${helloTxt()}</div></div>${coachCard()}${novoTreinoCard()}${netBar()}${wkStrip()}${corpo}${achResumo()}<button class="lk" data-a="adm">Modo admin</button>`;
+  return `<div class="hello"><button data-a="tab" data-v="prf" aria-label="Abrir perfil" style="padding:0;border-radius:50%">${avHtml()}</button><div style="min-width:0">${helloTxt()}</div></div>${pendBanner()}${coachCard()}${novoTreinoCard()}${netBar()}${wkStrip()}${corpo}${achResumo()}<button class="lk" data-a="adm">Modo admin</button>`;
 }
 
 function vTreinos(){
@@ -2402,6 +2510,7 @@ function vPerfil(){
   <div class="g2"><div><label class="lbl">Altura (cm)</label><input type="number" inputmode="decimal" data-f="pf" data-k="alt" value="${esc(p.alt||"")}"></div><div><label class="lbl">Peso (kg)</label><input type="number" inputmode="decimal" step="0.1" data-f="pf" data-k="peso" value="${esc(p.peso||"")}"></div></div>
   <label class="lbl" style="margin-top:10px">Objetivo</label><input data-f="pf" data-k="obj" value="${esc(p.obj||"")}" placeholder="Ex.: ganhar massa magra"></div>
   <div class="card row sp"><div><span class="lab">IMC</span><div class="mu">${cls}</div></div><b style="font-size:30px">${imc}</b></div>
+  ${avalCard()}
   <div class="card"><span class="lab">Mensagens motivacionais</span><p class="mu" style="margin-top:4px">Escolha o tom das frases que mais te motiva.</p>
   ${Object.keys(COACHES).map(k=>{const c=COACHES[k];return `<button class="cpick ${cid===k?"on":""}" data-a="coach" data-v="${k}" aria-pressed="${cid===k}"><span class="cav">${c.emoji}</span><span style="min-width:0"><b>${esc(c.tit)}</b><div class="mu">${esc(c.desc)}</div></span></button>`}).join("")}</div>
   ${achResumo()}
@@ -2509,7 +2618,7 @@ async function admLoad(){
     if(!S.adm)return;
     try{const cj=await rpc("wilfit_admin_cardio",{pw:A.pw});A.cardio={};(cj.alunos||[]).forEach(a=>{A.cardio[a.id]=a})}catch(e){}
     if(j.erro){A.err=j.erro==="bloqueado"?"Muitas tentativas erradas. Aguarde 10 minutos.":"Senha incorreta.";A.step="pw";A.pw=""}
-    else{A.users=j.users||[];A.step="list";A.err=""}
+    else{A.users=j.users||[];if(A.step!=="ed"&&A.step!=="tr")A.step="list";A.err="";try{localStorage.setItem(ADMDEV_KEY,"1")}catch(e){}PEND_N=A.users.filter(u=>!u.approved).length}
   }catch(e){A.err=e&&e.fn?"Função do admin não encontrada. Rode o supabase_setup.sql atualizado.":((e&&e.msg)||"Sem conexão com o Supabase.")}
   A.busy=false;R();
 }
@@ -2896,7 +3005,9 @@ document.addEventListener("click",e=>{
     case"zoom":openZoom(el.dataset.orig||el.currentSrc||el.src,el.alt);return;
     case"chkap":boot();return;
     case"adm":S.adm={step:"pw",pw:"",users:[],err:"",busy:false};break;
-    case"admclose":S.adm=null;break;
+    case"admclose":S.adm=null;setTimeout(checarPendentes,300);break;
+    case"pushon":pushAtivar();return;
+    case"pesosem":{const i=document.querySelector("[data-f=pesosem]"),v=parseFloat(String(i&&i.value||"").replace(",","."));if(!(v>=20&&v<=400)){toast("Informe um peso entre 20 e 400 kg");return}U().pesos[isoLocal(segIni(new Date()))]=Math.round(v*10)/10;U().prof.peso=String(Math.round(v*10)/10);save();toast("Peso salvo ✓");break}
     case"admgo":admLoad();return;
     case"admref":admLoad();return;
     case"admset":admSet(el.dataset.v,el.dataset.ok==="1");return;
@@ -2967,6 +3078,7 @@ document.addEventListener("click",e=>{
 
 function onField(e){
   const t=e.target,f=t.dataset&&t.dataset.f;if(!f)return;const k=t.dataset.k;
+  if(f==="pesosem")return;
   if(f==="admpw"){if(S.adm)S.adm.pw=t.value;return}
   if(f==="admnew"){if(S.adm)S.adm.nova=t.value;return}
   if(f==="edn"||f==="edex"||f==="edadd"||f==="edtroca"){edCampo(e,t,f);return}

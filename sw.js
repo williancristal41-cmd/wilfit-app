@@ -30,3 +30,24 @@ self.addEventListener("fetch", e => {
     return r;
   }));
 });
+
+/* Notificação de cadastro novo (para o admin) */
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "WilFit", {
+    body: d.body || "Há cadastros aguardando aprovação.",
+    tag: d.tag || "wilfit", renotify: true,
+    icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    data: { url: new URL(d.url || "./?adm=1", RAIZ).href }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const alvo = (e.notification.data && e.notification.data.url) || RAIZ + "?adm=1";
+  e.waitUntil((async () => {
+    const L = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of L) if (c.url.startsWith(RAIZ)) { await c.focus(); return c.navigate(alvo).catch(() => {}); }
+    return self.clients.openWindow(alvo);
+  })());
+});
