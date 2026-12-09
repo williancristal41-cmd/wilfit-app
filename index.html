@@ -479,8 +479,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261209a";
-const NOVIDADE="Agora o WilFit te chama pelo nome (ou apelido): Bora! E o coach fala do treino do dia, com dicas para cada grupo muscular e muitas frases novas.";
+const BUILD="20261209b";
+const NOVIDADE="O app agora se atualiza sozinho quando sai versão nova. Para a treinadora: ver e editar o treino de cada aluna no painel admin.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol)||document.getElementById("nova"))return;
@@ -488,6 +488,10 @@ async function checarVersao(){
     const t=await r.text(),m=t.match(/const BUILD="([^"]+)"/);
     if(!m||m[1]===BUILD)return;
     try{if(sessionStorage.getItem("wf_nova_"+m[1]))return}catch(e){}
+    /* atualiza sozinho quando ninguém está no meio de algo (GPS, descanso, janela aberta ou digitando) */
+    let tentou=false;try{tentou=!!sessionStorage.getItem("wf_auto_"+m[1])}catch(e){}
+    const ae=document.activeElement,ocupado=(typeof G!=="undefined"&&G)||(typeof PL!=="undefined"&&PL)||(typeof REST!=="undefined"&&REST)||(typeof S!=="undefined"&&S.adm)||document.querySelector(".ov,.gps,.sheet")||(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName));
+    if(!tentou&&!ocupado){try{sessionStorage.setItem("wf_auto_"+m[1],"1")}catch(e){}try{if(typeof save==="function")save()}catch(e){}location.replace(location.pathname+"?v="+encodeURIComponent(m[1]));return}
     const n=t.match(/const NOVIDADE="([^"]*)"/),d=document.createElement("div");
     d.id="nova";d.setAttribute("role","status");
     d.innerHTML='<div class="nt"><b>\u{1F195} Novidade dispon\u00edvel!</b><span></span></div><a class="na"></a><button class="nx" aria-label="Fechar">\u2715</button>';
@@ -498,7 +502,7 @@ async function checarVersao(){
   }catch(e){}
 }
 setTimeout(checarVersao,2000);
-setInterval(()=>{if(!document.hidden)checarVersao()},600000);
+setInterval(()=>{if(!document.hidden)checarVersao()},180000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checarVersao,800)});
 const DB_KEY="wilfit_db_v1";
 const SES_KEY="wilfit_sb_v1";
@@ -2331,6 +2335,8 @@ function modalAdm(){
   let corpo;
   if(A.step==="tr"){
     corpo=modalTr(A);
+  }else if(A.step==="ed"){
+    corpo=modalEd(A);
   }else if(A.step!=="list"){
     corpo=`<label class="lbl" for="ap" style="margin-top:14px">Senha do administrador</label><input id="ap" type="password" inputmode="numeric" autocomplete="off" data-f="admpw" value="${esc(A.pw)}" placeholder="Senha">
     <p class="err">${esc(A.err)}</p><button class="btn pri w" data-a="admgo" ${A.busy?"disabled":""}>${A.busy?"Verificando…":"Entrar"}</button>`;
@@ -2339,7 +2345,7 @@ function modalAdm(){
     corpo=`<p class="mu" style="margin:6px 0 4px">${L.length} usuário(s) · ${pe} aguardando aprovação · atualiza a cada 30 s</p>
     <p class="err">${esc(A.err)}</p>
     ${L.map(u=>`<div class="card row sp" style="flex-wrap:wrap">${u.foto?`<img class="av sm" src="${esc(avPub(u.foto,u.foto_v))}" alt="" onerror="this.remove()">`:`<span class="av ini sm">${esc(String(u.email||"?")[0].toUpperCase())}</span>`}<div style="min-width:0;flex:1 1 140px"><b style="overflow-wrap:anywhere">${esc(u.email||u.id)}</b>${admCardioLinha(u.id)}<div class="mu">${esc(String(u.created_at||"").slice(0,10).split("-").reverse().join("/"))} · <span class="st ${u.approved?"ok":"no"}">${u.approved?"Aprovado":"Pendente"}</span></div></div>
-    <div class="row" style="gap:6px;flex-shrink:0"><button class="btn" style="height:38px;padding:0 12px" data-a="admpwd" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Senha</button><button class="btn ${u.approved?"dng":"pri"}" style="height:38px;padding:0 14px" data-a="admset" data-v="${esc(u.id)}" data-ok="${u.approved?0:1}" ${A.busy?"disabled":""}>${u.approved?"Bloquear":"Aprovar"}</button></div></div>
+    <div class="row" style="gap:6px;flex-shrink:0">${u.approved?`<button class="btn" style="height:38px;padding:0 12px" data-a="edabrir" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>🏋️ Treinos</button>`:""}<button class="btn" style="height:38px;padding:0 12px" data-a="admpwd" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Senha</button><button class="btn ${u.approved?"dng":"pri"}" style="height:38px;padding:0 14px" data-a="admset" data-v="${esc(u.id)}" data-ok="${u.approved?0:1}" ${A.busy?"disabled":""}>${u.approved?"Bloquear":"Aprovar"}</button></div></div>
     ${A.pid===u.id?`<div class="card" style="margin-top:6px"><label class="lbl">Nova senha para ${esc(u.email||"")}</label><input type="text" autocomplete="off" data-f="admnew" value="${esc(A.nova||"")}" placeholder="Mínimo 6 caracteres"><div class="g2"><button class="btn" data-a="admpwdx">Cancelar</button><button class="btn pri" data-a="admpwdok" data-v="${esc(u.id)}" ${A.busy?"disabled":""}>Salvar senha</button></div></div>`:""}`).join("")||'<p class="mu" style="margin-top:12px">Nenhum usuário ainda.</p>'}
     ${L.some(u=>u.approved)?`<button class="btn pri w" style="margin-top:12px" data-a="trabrir">🏋️ Criar treinos</button>`:""}
     <div class="g2"><button class="btn" data-a="admref">Atualizar</button><button class="btn dng" data-a="admclose">Sair do admin</button></div>`;
@@ -2649,6 +2655,90 @@ function modalTr(A){
   }
   return h;
 }
+/* ---------- Admin: ver e editar o treino de uma aluna ---------- */
+function modalEd(A){
+  const E=A.ed;if(!E)return"";
+  const nome=E.nome||E.email.split("@")[0];
+  let h=`<button class="lk" style="margin:4px 0 8px" data-a="edvolta">← Voltar para a lista</button>
+  <h3 style="margin:0">Treinos de ${esc(nome)}</h3><div class="mu" style="font-size:12px;overflow-wrap:anywhere">${esc(E.email)}</div>`;
+  if(E.carregando)return h+`<p class="mu" style="margin-top:14px">Carregando o treino…</p><p class="err">${esc(A.err)}</p>`;
+  if(E.pend)h+=`<p class="gaviso" style="margin-top:8px">Ela ainda não abriu o app depois do último envio. Você está vendo o treino que ela vai receber.</p>`;
+  if(E.msg)h+=`<p class="ok" style="margin-top:8px">${esc(E.msg)}</p>`;
+  h+=`<div class="pills" style="margin-top:10px">${DN.map((n,i)=>{const p=E.plan[i];return`<button class="pill ${E.dia===i?"on":""}" data-a="eddia" data-v="${i}">${n}${p&&p.ex.length?" •":""}</button>`}).join("")}</div>`;
+  const p=E.plan[E.dia];
+  if(!p){h+=`<div class="card"><p class="mu">Sem treino na ${esc(DNL[E.dia]||DN[E.dia])}.</p><button class="btn pri w" style="margin-top:8px" data-a="edcriar">➕ Criar treino neste dia</button>
+    ${Object.keys(E.plan).length?`<label class="lbl" style="margin-top:10px">Ou copiar de outro dia</label><div class="pills">${Object.keys(E.plan).map(k=>`<button class="pill" data-a="edcopia" data-v="${k}">${DN[k]}</button>`).join("")}</div>`:""}</div>`}
+  else{
+    h+=`<div class="card"><label class="lbl">Nome do treino</label><input data-f="edn" value="${esc(p.n)}" maxlength="60"></div>`;
+    h+=p.ex.map((e,i)=>`<div class="card"><div class="row" style="gap:6px"><b style="flex:1;min-width:0">${esc(EX[e.id]?EX[e.id].n:e.id)}<div class="mu" style="font-size:11px;font-weight:400">${esc(EX[e.id]?EX[e.id].g:"")}</div></b>
+      <button class="ib" data-a="edup" data-v="${i}" ${i?"":"disabled"} aria-label="Subir">▲</button><button class="ib" data-a="eddn" data-v="${i}" ${i<p.ex.length-1?"":"disabled"} aria-label="Descer">▼</button><button class="ib" data-a="edrm" data-v="${i}" aria-label="Remover">✕</button></div>
+      <div class="g3"><div><label class="lbl">Séries</label><input type="number" inputmode="numeric" min="1" max="20" data-f="edex" data-i="${i}" data-k="s" value="${e.s}"></div><div><label class="lbl">Repetições</label><input data-f="edex" data-i="${i}" data-k="r" value="${esc(e.r)}" maxlength="12"></div><div><label class="lbl">Descanso (s)</label><input type="number" inputmode="numeric" min="0" data-f="edex" data-i="${i}" data-k="d" value="${e.d}"></div></div>
+      <select data-f="edtroca" data-i="${i}" data-sel="${esc(e.id)}" aria-label="Trocar exercício" style="margin-top:8px">${trOpts()}</select></div>`).join("")||`<div class="card"><p class="mu">Treino vazio.</p></div>`;
+    h+=`<div class="card"><label class="lbl">Adicionar exercício</label><select data-f="edadd" data-sel=""><option value="">— escolher exercício —</option>${trOpts()}</select></div>
+    <button class="btn dng w" style="margin-top:6px" data-a="edlimpa">${E.limpa===E.dia?"Toque de novo para apagar este dia":"🗑 Apagar treino deste dia"}</button>`;
+  }
+  const mud=JSON.stringify(E.plan)!==E.orig;
+  h+=`<p class="err">${esc(A.err)}</p>
+  <button class="btn ${E.conf?"dng":"pri"} w" style="margin-top:10px" data-a="edsalvar" ${mud&&!A.busy?"":"disabled"}>${A.busy?"Salvando…":E.conf?"Toque de novo para confirmar":mud?"💾 Salvar e enviar para "+esc(nome):"Nenhuma alteração"}</button>
+  ${mud?`<button class="btn w" style="margin-top:8px" data-a="eddesfaz">Desfazer alterações</button>`:""}
+  <p class="mu" style="font-size:12px;margin-top:8px">Ela recebe as alterações ao abrir o app. O treino da semana inteira dela é substituído por este.</p>`;
+  return h;
+}
+const DNL=["segunda","terça","quarta","quinta","sexta","sábado","domingo"];
+async function edAbrir(uid){
+  const A=S.adm;if(!A)return;const u=A.users.find(x=>x.id===uid);if(!u)return;
+  A.step="ed";A.err="";A.ed={uid,email:u.email||"",nome:"",dia:td(),plan:{},orig:"{}",carregando:true};Rk();
+  try{
+    const j=await rpc("wilfit_admin_ver_treino",{pw:A.pw,uid});
+    if(!S.adm||!A.ed||A.ed.uid!==uid)return;
+    if(j.erro==="invalida"||j.erro==="bloqueado"){A.err="Sessão de admin inválida. Entre de novo.";A.step="pw";A.pw="";A.ed=null;R();return}
+    if(j.erro){A.err="Não foi possível abrir o treino.";A.ed.carregando=false;Rk();return}
+    const pl={};
+    if(j.pendente&&Array.isArray(j.pendente.dias)){j.pendente.dias.forEach(d=>{const dd=Math.floor(+d.d);if(dd>=0&&dd<=6&&Array.isArray(d.ex))pl[dd]={n:String(d.n||"Treino de "+DN[dd]).slice(0,60),ex:d.ex.filter(e=>e&&EX[e.id]).map(e=>({id:e.id,s:+e.s||3,r:String(e.r||"10-12"),d:isFinite(+e.d)?+e.d:60}))}})}
+    else Object.keys(j.plan||{}).forEach(k=>{const dd=+k,d=j.plan[k];if(dd>=0&&dd<=6&&d&&Array.isArray(d.ex))pl[dd]={n:String(d.n||"Treino de "+DN[dd]).slice(0,60),ex:d.ex.filter(e=>e&&EX[e.id]).map(e=>({id:e.id,s:+e.s||3,r:String(e.r||"10-12"),d:isFinite(+e.d)?+e.d:60}))}});
+    const nm=String(j.nome||"").trim()||String(j.nome_completo||"").trim().split(/\s+/)[0]||"";
+    Object.assign(A.ed,{plan:pl,orig:JSON.stringify(pl),nome:nm,pend:!!j.pendente,carregando:false});
+  }catch(e){if(A.ed){A.ed.carregando=false;A.err=e&&e.fn?"Função não encontrada no Supabase.":"Sem conexão com o Supabase."}}
+  Rk();setTimeout(fixSel,0);
+}
+async function edSalvar(){
+  const A=S.adm,E=A&&A.ed;if(!E||A.busy)return;
+  if(!E.conf){E.conf=true;return}
+  const dias=Object.keys(E.plan).map(k=>({d:+k,n:E.plan[k].n||"Treino de "+DN[k],ex:E.plan[k].ex})).filter(d=>d.ex.length);
+  A.busy=true;A.err="";E.conf=false;Rk();
+  try{
+    const j=await rpc("wilfit_admin_enviar_treino",{pw:A.pw,uids:[E.uid],plano:{dias}});
+    if(j.erro==="invalida"||j.erro==="bloqueado"){A.err="Sessão de admin inválida. Entre de novo.";A.step="pw";A.pw=""}
+    else if(j.erro==="plano")A.err="Treino inválido (ela precisa de pelo menos um dia com exercício).";
+    else if(j.erro)A.err="Não foi possível salvar.";
+    else{E.orig=JSON.stringify(E.plan);E.pend=true;E.msg="Salvo ✓ "+(E.nome||"A aluna")+" recebe ao abrir o app."}
+  }catch(e){A.err="Sem conexão com o Supabase."}
+  A.busy=false;Rk();setTimeout(fixSel,0);
+}
+const EDA={
+  edabrir(el){edAbrir(el.dataset.v)},
+  edvolta(){S.adm.step="list";S.adm.ed=null;S.adm.err="";admLoad()},
+  eddia(el){const E=S.adm.ed;E.dia=+el.dataset.v;E.limpa=null;E.conf=false},
+  edcriar(){const E=S.adm.ed;E.plan[E.dia]={n:"Treino de "+DN[E.dia],ex:[]};E.conf=false;E.msg=""},
+  edcopia(el){const E=S.adm.ed,o=E.plan[el.dataset.v];if(o)E.plan[E.dia]=JSON.parse(JSON.stringify(o));E.conf=false;E.msg=""},
+  edup(el){const ex=S.adm.ed.plan[S.adm.ed.dia].ex,i=+el.dataset.v;if(i>0)[ex[i-1],ex[i]]=[ex[i],ex[i-1]];S.adm.ed.conf=false},
+  eddn(el){const ex=S.adm.ed.plan[S.adm.ed.dia].ex,i=+el.dataset.v;if(i<ex.length-1)[ex[i+1],ex[i]]=[ex[i],ex[i+1]];S.adm.ed.conf=false},
+  edrm(el){S.adm.ed.plan[S.adm.ed.dia].ex.splice(+el.dataset.v,1);S.adm.ed.conf=false;S.adm.ed.msg=""},
+  edlimpa(){const E=S.adm.ed;if(E.limpa===E.dia){delete E.plan[E.dia];E.limpa=null}else E.limpa=E.dia;E.conf=false},
+  eddesfaz(){const E=S.adm.ed;E.plan=JSON.parse(E.orig);E.conf=false},
+  edsalvar(){edSalvar()}
+};
+function edCampo(e,t,f){
+  const E=S.adm&&S.adm.ed;if(!E)return;const p=E.plan[E.dia];if(!p)return;E.conf=false;E.msg="";
+  if(f==="edn"){p.n=t.value.slice(0,60);if(e.type==="change")Rk();return}
+  if(f==="edadd"){if(e.type==="change"&&t.value&&EX[t.value]){p.ex.push({id:t.value,s:3,r:"10-12",d:60});Rk();setTimeout(fixSel,0)}return}
+  const x=p.ex[+t.dataset.i];if(!x)return;
+  if(f==="edtroca"){if(e.type==="change"&&EX[t.value]){x.id=t.value;Rk();setTimeout(fixSel,0)}return}
+  const k=t.dataset.k;
+  if(k==="r")x.r=t.value.slice(0,12);
+  else{const n=Math.floor(+t.value);x[k]=k==="s"?Math.min(20,Math.max(1,n||1)):Math.min(3600,Math.max(0,isNaN(n)?0:n))}
+  if(e.type==="change")Rk();
+}
 const fixSel=()=>document.querySelectorAll("select[data-sel]").forEach(x=>{x.value=x.dataset.sel});
 const Rk=()=>{const sh=document.querySelector(".sheet"),y=sh?sh.scrollTop:0;R();const n=document.querySelector(".sheet");if(n)n.scrollTop=y};
 const TRA={
@@ -2789,6 +2879,7 @@ document.addEventListener("click",e=>{
   const a=el.dataset.a,v=el.dataset.v;
   if(S.me&&!DB[S.me]){S.me=null}
   if(S.adm&&TRA[a]){TRA[a](el);Rk();return}
+  if(S.adm&&EDA[a]){EDA[a](el);if(a!=="edabrir"&&a!=="edsalvar"){Rk();setTimeout(fixSel,0)}else if(a==="edsalvar"&&S.adm.ed&&S.adm.ed.conf)Rk();return}
   switch(a){
     case"aba":S.aba=v;S.err="";S.ok="";break;
     case"auth":auth();return;
@@ -2878,6 +2969,7 @@ function onField(e){
   const t=e.target,f=t.dataset&&t.dataset.f;if(!f)return;const k=t.dataset.k;
   if(f==="admpw"){if(S.adm)S.adm.pw=t.value;return}
   if(f==="admnew"){if(S.adm)S.adm.nova=t.value;return}
+  if(f==="edn"||f==="edex"||f==="edadd"||f==="edtroca"){edCampo(e,t,f);return}
   if(f==="trtxt"){if(S.adm&&S.adm.tr){S.adm.tr.txt=t.value}return}
   if(f==="trdn"||f==="trex"||f==="trid"){
     const T=S.adm&&S.adm.tr,d=T&&T.prev&&T.prev.dias[+t.dataset.di];if(!d)return;
