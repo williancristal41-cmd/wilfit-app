@@ -48,6 +48,11 @@ h1{font-size:26px;font-weight:700}h2{font-size:20px;font-weight:700}h3{font-size
 .err{color:var(--red);font-size:13px;min-height:18px;margin:8px 0}
 .ok{color:var(--gt);font-size:13px;margin:8px 0}
 .card{background:var(--card);border-radius:8px;padding:14px;margin-top:12px}
+/* fluidez: o navegador só desenha os cartões que estão na tela */
+.cit,#lista>.card{content-visibility:auto;contain-intrinsic-size:auto 140px}
+button,a,[data-a],input,select,label{touch-action:manipulation}
+html{-webkit-tap-highlight-color:transparent}
+button:active,[data-a]:active{transition:none}
 .row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}
 .g3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:10px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -483,8 +488,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261210d";
-const NOVIDADE="GIFs e fotos dos exercícios abrindo mais rápido: miniaturas leves, os GIFs do treino do dia já ficam carregados e a visualização ampliada ocupa a tela toda.";
+const BUILD="20261210e";
+const NOVIDADE="App mais rápido e fluido: troca de telas mais leve, histórico de cardio carregando por partes e toques respondendo na hora.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
@@ -1469,16 +1474,17 @@ function cardioItem(x,i){
   if(x.gps)ch.push("🛰️ GPS"+(x.elev?" · ⛰️ +"+x.elev+" m":""));
   if(+x.rpe>0)ch.push(esc(RPE[+x.rpe]));
   return `<div class="card cit" data-a="ativ" data-v="${i}" role="button" tabindex="0" style="cursor:pointer"><div class="row" style="gap:10px"><div class="cico">${tp.i}</div><div style="flex:1;min-width:0"><b>${esc(x.nome||x.t)}</b><div class="mu">${x.nome?esc(x.t)+" · ":""}${dataBR(x.date)}${x.hr?" às "+esc(x.hr):""}</div></div><span class="mu" aria-hidden="true">›</span></div>
-  ${x.rota?`<div class="rmini"><svg viewBox="0 0 360 120" preserveAspectRatio="xMidYMid meet">${rotaSVG(polyDec(x.rota),360,120)}</svg><span>🗺️ Ver detalhes</span></div>`:""}
+  ${x.rota?`<div class="rmini"><svg viewBox="0 0 360 120" preserveAspectRatio="xMidYMid meet">${rotaMini(x.rota)}</svg><span>🗺️ Ver detalhes</span></div>`:""}
   <div class="chips">${ch.map(c=>`<span class="chipx">${c}</span>`).join("")}</div>${x.obs?`<p class="mu" style="margin-top:6px">📝 ${esc(x.obs)}</p>`:""}</div>`;
 }
 function cardioHistHtml(){
   const L=cardioOrd(),tipos=[...new Set(L.map(o=>o.x.t))],f=S.cfil&&tipos.includes(S.cfil)?S.cfil:"",LF=f?L.filter(o=>o.x.t===f):L;
   if(!L.length)return'<p class="mu" style="margin-top:12px">Nenhuma sessão registrada.</p>';
-  const meses=[];LF.forEach(o=>{const m=(o.x.date||"").slice(0,7);let g=meses.find(a=>a.m===m);if(!g){g={m,L:[]};meses.push(g)}g.L.push(o)});
+  const lim=S.climit||10,LV=LF.slice(0,lim);
+  const meses=[];LV.forEach(o=>{const m=(o.x.date||"").slice(0,7);let g=meses.find(a=>a.m===m);if(!g){g={m,L:[]};meses.push(g)}g.L.push(o)});
   return`<h3 style="margin-top:20px">Histórico</h3>${tipos.length>1?`<div class="pills"><button class="pill ${f?"":"on"}" data-a="cfil" data-v="">Todas</button>${tipos.map(t=>`<button class="pill ${f===t?"on":""}" data-a="cfil" data-v="${esc(t)}">${CT(t).i} ${esc(t)}</button>`).join("")}</div>`:""}
-  ${meses.map(g=>{const [y,m]=g.m.split("-"),nome=new Date(+y,+m-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"}),km=g.L.reduce((a,o)=>a+(+o.x.km||0),0),mi=g.L.reduce((a,o)=>a+(+o.x.min||0),0);
-    return`<div class="mes"><b style="text-transform:capitalize">${esc(nome)}</b><span class="mu">${g.L.length} sess. · ${durFmt(mi)}${km>0?" · "+nf(km,1)+" km":""}</span></div>${g.L.map(o=>cardioItem(o.x,o.i)).join("")}`}).join("")}`;
+  ${meses.map(g=>{const [y,m]=g.m.split("-"),nome=new Date(+y,+m-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"}),GA=LF.filter(o=>(o.x.date||"").slice(0,7)===g.m),km=GA.reduce((a,o)=>a+(+o.x.km||0),0),mi=GA.reduce((a,o)=>a+(+o.x.min||0),0);
+    return`<div class="mes"><b style="text-transform:capitalize">${esc(nome)}</b><span class="mu">${GA.length} sess. · ${durFmt(mi)}${km>0?" · "+nf(km,1)+" km":""}</span></div>${g.L.map(o=>cardioItem(o.x,o.i)).join("")}`}).join("")}${LF.length>lim?`<button class="btn w" style="margin-top:12px" data-a="cmais">Mostrar mais (${LF.length-lim} restantes)</button>`:""}`;
 }
 function cardioRotasHtml(){
   const R2=U().rotas;
@@ -1971,6 +1977,8 @@ function gpsDesenhar(){
   const conf=G.estado==="conf";
   G.map.atualizar(G.pts,conf?null:G.posAtual,G.sinal,G.rumo,G.kmPts||[],{vels:G.vs&&G.vs.length===G.pts.length?G.vs:null,pausas:G.pausas,fim:conf||G.estado==="pausado"});
 }
+const ROTA_C=new Map();
+function rotaMini(enc){let v=ROTA_C.get(enc);if(v==null){v=rotaSVG(polyDec(enc),360,120);if(ROTA_C.size>60)ROTA_C.clear();ROTA_C.set(enc,v)}return v}
 function rotaSVG(pts,W,H,atual){
   const all=pts.slice();if(atual)all.push(atual);if(!all.length)return`<text x="50%" y="50%" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Aguardando o GPS…</text>`;
   const pr=rotaProj(all,W,H,24);const d=pts.map((p,i)=>(i?"L":"M")+pr(p).join(",")).join("");
@@ -2568,7 +2576,8 @@ function vPerfil(){
 
 function listaBib(){
   const q=norm(S.q),L=CAT.filter(x=>(S.g==="Todos"||x.g===S.g)&&norm(x.n+" "+x.g+" "+x.e).includes(q));
-  return L.length?L.map(x=>{const dias=DN.filter((_,i)=>plan(i)&&plan(i).ex.some(e=>e.id===x.id)).length;
+  const PD=DN.map((_,i)=>{const p=plan(i);return new Set(p?p.ex.map(e=>e.id):[])});
+  return L.length?L.map(x=>{const dias=PD.filter(st=>st.has(x.id)).length;
     const fk=photoKnown(x);
     return `<div class="card row" style="cursor:pointer" data-a="det" data-v="${x.id}">${fk?`<img class="th" loading="lazy" decoding="async" width="48" height="48" src="${esc(optUrl(fk,"p")||pubUrl(fk))}" data-orig="${esc(optUrl(fk,"p")?pubUrl(fk):"")}" alt="" onerror="thErr(this)">`:""}<div style="flex:1;min-width:0"><b>${esc(x.n)}</b><div class="mu">${esc(x.g)} · ${esc(x.e)}</div></div>${exGif(x.id)}${dias?`<span class="tag">${dias} dia(s)</span>`:""}<span style="color:var(--g);font-size:22px">›</span></div>`}).join(""):'<p class="mu" style="text-align:center;padding:30px 0">Nada encontrado</p>';
 }
@@ -3063,7 +3072,7 @@ document.addEventListener("click",e=>{
     case"admpwdx":if(S.adm){S.adm.pid=null;S.adm.nova=""}break;
     case"admpwdok":admSenha(v);return;
     case"sair":doLogout();return;
-    case"tab":S.tab=v;S.det=null;S.clr=false;S.shNovo=null;S.cdel=null;S.rep=null;if(v==="home"){S.sem=0;S.dia=td()}if(v==="lib"){S.q="";S.g="Todos"}window.scrollTo(0,0);break;
+    case"tab":S.climit=10;S.tab=v;S.det=null;S.clr=false;S.shNovo=null;S.cdel=null;S.rep=null;if(v==="home"){S.sem=0;S.dia=td()}if(v==="lib"){S.q="";S.g="Todos"}window.scrollTo(0,0);break;
     case"dia":S.dia=+v;S.clr=false;break;
     case"sem":S.sem=Math.max(0,Math.min(52,S.sem+(+v)));S.clr=false;break;
     case"semhoje":S.sem=0;S.dia=td();S.mes=0;S.clr=false;break;
@@ -3101,7 +3110,8 @@ document.addEventListener("click",e=>{
     case"salvar":{const p=ensure(S.detDia);if(p.ex.some(x=>x.id===S.det)){toast("Já está em "+DN[S.detDia])}else{p.ex.push({id:S.det,s:3,r:"10-12",d:60});toast("Salvo em "+DN[S.detDia]+" ✓");checkAch()}S.det=null;break}
     case"crg":{if(!salvarCardio()){R();return}S.cdel=null;window.scrollTo(0,0);break}
     case"ativ":verAtiv(+v);return;
-    case"cfil":S.cfil=v||"";break;
+    case"cfil":S.cfil=v||"";S.climit=10;break;
+    case"cmais":S.climit=(S.climit||10)+20;break;
     case"cmetat":U().cmeta.tipo=v;break;
     case"rotasel":S.rotaSel=v||null;break;
     case"rotnova":abrirPlanejador();return;
