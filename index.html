@@ -481,8 +481,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261210a";
-const NOVIDADE="Agora quem cria conta informa o nome, e o painel do treinador mostra o nome de cada aluna.";
+const BUILD="20261210b";
+const NOVIDADE="Economia de bateria: o GPS agora só liga quando você inicia uma corrida ou caminhada e desliga assim que a atividade termina.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
@@ -1619,8 +1619,8 @@ async function gpsPermEstado(){
 }
 function gpsAuto(){
   if(S.me&&!S.pend&&S.tab==="crd")gpsBuscarRemoto();
-  const quer=S.me&&!S.pend&&S.tab==="crd"&&!document.hidden&&!G&&("geolocation" in navigator)&&location.protocol!=="file:";
-  if(!quer){gpsEsfriar();return}
+  /* economia de bateria: o GPS só liga dentro da tela da atividade (ao tocar em Corrida/Caminhada) */
+  gpsEsfriar();return;
   if(GPSP.watch!=null||GPSP.st==="denied")return;
   GPSP.watch=navigator.geolocation.watchPosition(p=>{GPSP.fix=[p.coords.latitude,p.coords.longitude];GPSP.acc=p.coords.accuracy;GPSP.em=Date.now();GPSP.err=0;if(GPSP.st!=="granted")GPSP.st="granted";pintarGpsPronto()},
     e=>{GPSP.err=e.code;if(e.code===1){GPSP.st="denied";gpsEsfriar()}pintarGpsPronto()},
@@ -1633,7 +1633,7 @@ function gpsProntoTxt(){
   if(GPSP.st==="denied"||GPSP.err===1)return["ruim","Localização bloqueada. Toque em “Como liberar” abaixo."];
   if(GPSP.fix&&Date.now()-GPSP.em<20000){const a=Math.round(GPSP.acc);return[a<=10?"bom":a<=GPS_ACC_MAX?"med":"ruim",(a<=GPS_ACC_MAX?"GPS pronto":"GPS ajustando (vá para um local aberto)")+" · ±"+a+" m"]}
   if(GPSP.err===2)return["ruim","Sem sinal de GPS. Vá para um local aberto."];
-  return["", "Ligando o GPS…"];
+  return["", "GPS desligado (economizando bateria). Ele liga quando você iniciar."];
 }
 function pintarGpsPronto(){const e=document.getElementById("gpspronto");if(!e)return;const[c,t]=gpsProntoTxt();e.className="gsin "+c;e.textContent="📍 "+t;
   const h=document.getElementById("gpsajuda");if(h)h.style.display=(GPSP.st==="denied"||GPSP.err===1)?"":"none"}
@@ -1738,9 +1738,9 @@ function gpsAcao(a,v){
   if(a==="ini"){clearTimeout(G.contT);G.cont=0;G.ini=Date.now();G.hr=nowHM();G.seg=Date.now();G.estado="rodando";G.pts=[];G.vs=[];G.dist=0;G.ultFix=null;G.pausas=[];G.altp=[];G.paradoDesde=null;if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}gpsFalar("Atividade iniciada");gpsSalvarLocal()}
   else if(a==="pausa"){gpsPausar(false);return}
   else if(a==="volta"){gpsRetomada(false);return}
-  else if(a==="fim"){if(G.seg){G.acum+=Date.now()-G.seg;G.seg=null}G.estado="conf";G.nome=null;G.aviso="";G.descConf=0;gpsTravar(false);gpsFalar("Atividade finalizada. "+nf(G.dist/1000,2)+" quilômetros.");gpsSalvarLocal();gpsSalvarRemoto(true);gpsBotoes();gpsPintar();
+  else if(a==="fim"){if(G.seg){G.acum+=Date.now()-G.seg;G.seg=null}gpsPararWatch();acordar(false);G.estado="conf";G.nome=null;G.aviso="";G.descConf=0;gpsTravar(false);gpsFalar("Atividade finalizada. "+nf(G.dist/1000,2)+" quilômetros.");gpsSalvarLocal();gpsSalvarRemoto(true);gpsBotoes();gpsPintar();
     setTimeout(()=>{if(G&&G.map&&G.pts.length>1){const c=G.d.querySelector(".gctl");G.map.enquadrar(G.pts,26,(c?c.offsetHeight:260)+6,20)}},60);return}
-  else if(a==="volta2"){G.seg=Date.now();G.estado="rodando";G.ultFix=null;G.aviso="";G.map&&(G.map.seguir=true);gpsSalvarLocal()}
+  else if(a==="volta2"){if(G.watch==null)gpsIniciarWatch();acordar(true);G.seg=Date.now();G.estado="rodando";G.ultFix=null;G.aviso="";G.map&&(G.map.seguir=true);gpsSalvarLocal()}
   else if(a==="salvar"){gpsSalvar();return}
   else if(a==="desc"){if(G.descConf){gpsFechar(true);toast("Atividade descartada");return}G.descConf=1;gpsBotoes();return}
   else if(a==="sair"){gpsFechar(true);return}
@@ -1756,6 +1756,7 @@ function gpsContagem(){
     G.contT=setTimeout(()=>{if(!ok())return;G.cont--;if(G.cont===0)gpsAcao("ini");else passo()},1000)};
   passo();
 }
+function gpsPararWatch(){if(G&&G.watch!=null){try{navigator.geolocation.clearWatch(G.watch)}catch(e){}G.watch=null}}
 function gpsIniciarWatch(){
   G.watch=navigator.geolocation.watchPosition(gpsPonto,err=>{
     const m=err.code===1?"Permissão de localização negada. Libere o acesso à localização para este site nas configurações do navegador.":err.code===2?"Sinal de GPS indisponível. Vá para um local aberto.":"GPS demorando para responder…";
@@ -1971,7 +1972,7 @@ function gpsSalvar(){
   coachBalao(coachFala("cardio"),"🛰️ Rota salva: "+nf(km,2)+" km");
 }
 function gpsFechar(limpar){
-  if(!G)return;if(G.watch!=null)try{navigator.geolocation.clearWatch(G.watch)}catch(e){}
+  if(!G)return;gpsPararWatch();gpsEsfriar();
   clearInterval(G.tick);clearTimeout(G.contT);if(G.map)try{G.map.fim()}catch(e){}
   setTimeout(gpsAuto,400);
   G.d&&G.d.remove();if(limpar){gpsLimparLocal();gpsApagarRemoto()}G=null;acordar(false);
@@ -1982,7 +1983,9 @@ let WL=null;
 async function acordar(on){
   try{if(on&&"wakeLock" in navigator){WL=await navigator.wakeLock.request("screen")}else if(!on&&WL){await WL.release();WL=null}}catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&G&&G.d)acordar(true)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&G&&G.d&&G.estado!=="conf")acordar(true)});
+/* tela do GPS aberta mas atividade ainda não iniciada: desliga o GPS se o app for para segundo plano */
+document.addEventListener("visibilitychange",()=>{if(!G||!G.d||G.estado!=="pronto")return;if(document.hidden){clearTimeout(G.contT);G.cont=0;gpsPararWatch()}else if(G.watch==null){gpsIniciarWatch();gpsBotoes()}});
 /* sessão interrompida (página recarregada / fechada sem querer) */
 function gpsPendente(){try{const o=JSON.parse(store.get(GPS_KEY)||"null");return o&&o.ini&&o.estado!=="pronto"?o:null}catch(e){return null}}
 function gpsRetomar(){const o=gpsPendente();if(!o)return;if(o.estado==="rodando"){o.acum+=o.seg?Math.min(Date.now()-o.seg,6*3600e3):0;o.seg=null;o.estado="pausado"}o.ultFix=null;gpsAbrir(o.t,o)}
