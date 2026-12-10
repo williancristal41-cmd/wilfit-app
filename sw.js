@@ -1,6 +1,6 @@
 /* WilFit: (1) guarda as fotos leves dos exercícios; (2) deixa o app abrir mesmo com internet ruim ou sem sinal.
    O app sempre tenta a versão mais nova da rede primeiro. */
-const FOTOS = "wilfit-fotos-v1", CASCA = "wilfit-app-v1", GIFS = "wilfit-gifs-v1";
+const FOTOS = "wilfit-fotos-v1", CASCA = "wilfit-app-v1", GIFS = "wilfit-gifs-v2";
 const RAIZ = new URL("./", self.location).href;
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {
