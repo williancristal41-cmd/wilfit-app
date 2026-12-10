@@ -122,7 +122,8 @@ ol.steps{padding-left:20px;font-size:14px;line-height:1.6;color:var(--tx2)}
 .thp{display:inline-flex;align-items:center;justify-content:center;font-size:22px;line-height:1}
 .exn{text-align:left;font-weight:700;font-size:15px;padding:4px 0;min-width:0;flex:1;overflow-wrap:anywhere}
 .exh{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
-.thg{position:relative;flex-shrink:0}.thg .th{background:#fff}.gtag{position:absolute;right:-3px;bottom:-3px;background:var(--g);color:#000;font-size:8px;font-weight:800;padding:1px 3px;border-radius:4px;line-height:1.2}
+.thg{position:relative;flex-shrink:0}.zv.zvg{background:#fff}.zv.zvg .zt{color:#000;background:linear-gradient(#fff,rgba(255,255,255,0))}.zv.zvg .zt button{color:#000}.zv.carr::after{content:"carregando…";position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 10px;border-radius:20px}
+.gifbox{position:relative;background:#fff;border-radius:14px;overflow:hidden;cursor:zoom-in;margin-top:6px}.gifbox img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;image-rendering:auto}.gifld{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:3px 9px;border-radius:20px}.gifbox.ok .gifld{display:none}.thg .th{background:#fff}.gtag{position:absolute;right:-3px;bottom:-3px;background:var(--g);color:#000;font-size:8px;font-weight:800;padding:1px 3px;border-radius:4px;line-height:1.2}
 .av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--el)}
 .av.ini{display:inline-flex;align-items:center;justify-content:center;background:var(--g);color:var(--on);font-weight:800;font-size:16px}
 .av.sm{width:34px;height:34px;font-size:13px}.av.lg{width:96px;height:96px;font-size:34px}
@@ -482,8 +483,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261210c";
-const NOVIDADE="Cardio: contador de passos nas corridas e caminhadas, GPS mais preciso e que só desliga quando você encerra a atividade (pode abrir o app de música sem medo). E o registro manual ficou mais simples: só data, horário, distância e tempo.";
+const BUILD="20261210d";
+const NOVIDADE="GIFs e fotos dos exercícios abrindo mais rápido: miniaturas leves, os GIFs do treino do dia já ficam carregados e a visualização ampliada ocupa a tela toda.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
@@ -720,17 +721,19 @@ async function loadPhotos(){
 
 /* ---------- Visualizador de foto com zoom (pinça, toque duplo, roda do mouse, arrastar) ---------- */
 let ZV=null;
-function openZoom(src,alt){
+function openZoom(src,alt,op){op=op||{};
   if(ZV)closeZoom();
   const d=document.createElement("div");d.className="zv";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","Foto ampliada");
   d.innerHTML=`<img alt=""><div class="zt"><span></span><button data-z="x" aria-label="Fechar">✕</button></div><div class="zb"><button data-z="-" aria-label="Diminuir zoom">−</button><span class="zp">100%</span><button data-z="+" aria-label="Aumentar zoom">+</button><button data-z="r" aria-label="Tamanho original" style="font-size:14px">1:1</button></div>`;
-  const img=d.querySelector("img");img.src=src;img.alt=alt||"";d.querySelector(".zt span").textContent=alt||"";
+  if(op.gif)d.classList.add("zvg");
+  const img=d.querySelector("img");img.alt=alt||"";
+  if(op.poster){img.src=op.poster;d.classList.add("carr");const hi=new Image();hi.decoding="async";hi.onload=()=>{if(ZV&&ZV.img===img){img.src=src;d.classList.remove("carr")}};hi.onerror=()=>d.classList.remove("carr");hi.src=src}else img.src=src;d.querySelector(".zt span").textContent=alt||"";
   document.body.appendChild(d);document.body.classList.add("lock");
   const st={s:1,x:0,y:0,w:0,h:0,pts:new Map(),pinch:null,pan:null,lastTap:0,moved:false};
   ZV={d,img,st};
   const MAX=5;
   const fit=()=>{ /* tamanho da foto ajustada à tela (escala 1) */
-    const vw=d.clientWidth,vh=d.clientHeight,nw=img.naturalWidth||vw,nh=img.naturalHeight||vh,k=Math.min(vw/nw,vh/nh,1)||1;
+    const vw=d.clientWidth,vh=d.clientHeight,nw=img.naturalWidth||vw,nh=img.naturalHeight||vh,k=Math.min(vw/nw,vh/nh,op.up?99:1)||1;
     st.w=nw*k;st.h=nh*k;img.style.width=st.w+"px";img.style.height=st.h+"px";img.style.maxWidth="none";img.style.maxHeight="none";
   };
   const clamp=()=>{
@@ -754,6 +757,7 @@ function openZoom(src,alt){
   };
   const center=()=>({x:d.clientWidth/2,y:d.clientHeight/2});
   if(img.complete&&img.naturalWidth){fit();draw()}else img.onload=()=>{fit();draw()};
+  if(op.poster)img.addEventListener("load",()=>{fit();draw()});
   const onResize=()=>{fit();draw()};window.addEventListener("resize",onResize);ZV.onResize=onResize;
 
   d.addEventListener("click",e=>{
@@ -2277,10 +2281,14 @@ function shareTreino(d){
 
 /* ---------- GIF animado do exercício (Supabase: bucket "gifs treino", pasta app/) ---------- */
 const GIF_MAP={"supino_inclinado_halter":"supino-inclinado-com-halteres","supino_maquina":"supino-na-maquina","supino_reto_barra":"supino-reto-com-barra","barra_fixa":"barra-fixa","face_pull":"face-pull","rosca_cabo":"rosca-no-cabo","rosca_concentrada":"rosca-concentrada","rosca_martelo":"rosca-martelo","rosca_punho_barra":"rosca-de-punho-com-barra","encolhimento_halter":"encolhimento-com-halteres","encolhimento_maquina":"encolhimento-na-maquina","agachamento_frontal":"agachamento-frontal","agachamento_smith":"agachamento-no-smith","cadeira_extensora":"cadeira-extensora","cadeira_flexora":"cadeira-flexora","legpress":"leg-press","terra_romeno":"levantamento-terra-romeno","mesa_flexora":"mesa-flexora","crossover":"cross-over-polia-alta","crucifixo_inclinado":"crucifixo-com-halteres-inclinado","crucifixo_maquina":"voador-na-maquina","crucifixo_polia_baixa":"cross-over-polia-baixa","crucifixo_reto":"crucifixo-com-halteres","flexao":"flexao-de-apoio-com-elevacao-de-braco","paralelas":"mergulho-nas-paralelas","peck_deck":"voador-no-pec-deck","supino_declinado":"supino-com-barra-declinado","supino_halteres":"supino-reto-com-halteres","supino_inclinado":"supino-inclinado-com-barra","crucifixo_invertido":"voador-invertido","pulldown":"pulldown-com-corda","pullover":"pullover-com-haltere","puxada_frontal":"puxada-alta","remada_baixa":"remada-sentada-com-cabo","remada_cavalinho":"remada-t-com-landmine","remada_cross":"remada-cruzada-no-cross","remada_curvada":"remada-curvada-com-barra","remada_maquina":"remada-sentada-na-maquina","remada_supinada":"remada-curvada-com-pegada-invertida-na-barra","remada_t":"remada-t-com-alavanca","remada_unilateral":"serrote","arnold_press":"desenvolvimento-arnold","desenvolvimento_halteres":"desenvolvimento-de-ombro-no-banco-com-halteres","desenvolvimento_maquina":"desenvolvimento-de-ombro-na-maquina","desenvolvimento_militar":"desenvolvimento-militar-com-barra","desenvolvimento_smith":"desenvolvimento-de-ombros-na-maquina-smith","elevacao_frontal":"elevacao-frontal-com-halteres","elevacao_lateral":"elevacao-lateral-de-bracos-com-halteres","elevacao_lateral_cabo":"elevacao-lateral-de-bracos-com-cabo","elevacao_lateral_unilateral":"elevacao-lateral-unilateral-com-halteres","elevacao_maquina":"elevacao-lateral-na-maquina","rosca_alternada":"rosca-biceps-com-halteres","rosca_barra_w":"rosca-direta-com-barra-w","rosca_direta":"rosca-direta-com-barra","rosca_inversa":"rosca-inversa-com-barra","rosca_scott":"rosca-scott-com-barra-w","rosca_spider":"rosca-spider-com-unico-haltere","kickback_polia":"triceps-coice-com-cabo","mergulho_banco":"mergulho-de-triceps-no-banco","triceps_supinado_fechado":"supino-com-pegada-fechada","triceps_coice":"triceps-coice-com-halteres","triceps_corda":"triceps-pulley-corda","triceps_frances":"triceps-frances-com-halteres","triceps_halter":"extensao-de-triceps-com-haltere-unilateral-sentado","triceps_pulley_barra":"triceps-pulley-barra","triceps_testa":"triceps-testa-com-barra","triceps_unilateral_polia":"extensao-de-triceps-com-um-braco","flexao_antebraco":"rosca-de-punho-com-barra","extensao_punho_halter":"flexao-de-punho-reversa-com-anilha","rosca_punho":"flexao-de-punho-com-halteres","rosca_punho_invertida":"rosca-de-punho-reversa-com-barra","encolhimento_barra":"encolhimento-de-barra","encolhimento_ombros":"encolhimento-com-halteres","remada_alta":"remada-alta-1","trapezio_smith":"encolhimento-de-ombros-na-maquina-smith","agachamento_bulgaro":"agachamento-bulgaro-com-halteres","agachamento_hack":"agachamento-na-maquina-hack","agachamento_livre":"agachamento-livre-com-barra","agachamento_sumo":"agachamento-sumo-sem-pesos","agachamento_sumo_halter":"agachamento-sumo-com-halteres","avanco":"avanco-com-halteres","good_morning":"bom-dia","passada_livre":"avanco-sem-peso-corporal","stiff":"stiff-com-barra","cadeira_abdutora":"maquina-de-abducao-de-quadril","coice_polia":"gluteos-coice-nilateral-polia-baixa","elevacao_pelvica":"elevacao-pelvica-com-barra","ponte_gluteo":"ponte-de-gluteos-com-barra","panturrilha_em_pe":"panturrilhas-em-pe","panturrilha_legpress":"elevacao-de-panturrilha-no-leg-press","panturrilha_sentado":"elevacao-de-panturrilha-sentado-com-alavanca","panturrilha_smith":"elevacao-de-panturrilha-no-smith","panturrilha_unilateral":"levantamento-de-panturrilha-com-apoio-de-uma-perna","prancha_remada":"remada-renegada-com-halteres","banco_romano":"banco-romano"};
+const gifPoster=id=>GIF_MAP[id]?"img/g/"+GIF_MAP[id]+".webp":"";
+/* baixa os GIFs do treino do dia em segundo plano, para abrirem na hora */
+const GIF_PF=new Set();
+function gifPrefetch(ids){const L=[...new Set(ids)].map(gifUrl).filter(u=>u&&!GIF_PF.has(u)).slice(0,12);if(!L.length)return;L.forEach(u=>GIF_PF.add(u));const go=()=>L.forEach((u,i)=>setTimeout(()=>{const im=new Image();im.decoding="async";im.src=u},i*400));setTimeout(()=>{window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},1500)}
 const gifUrl=id=>GIF_MAP[id]?SB_URL+"/storage/v1/object/public/"+encodeURIComponent("gifs treino")+"/app/"+GIF_MAP[id]+".webp":"";
 function exGif(id){
   const u=gifUrl(id);if(!u)return"";
-  return `<button class="thb thg" data-a="gif" data-v="${esc(id)}" aria-label="Ver GIF de ${esc(EX[id].n)}"><img class="th" loading="lazy" decoding="async" width="48" height="48" src="${esc(u)}" alt="" onerror="this.parentNode.remove()"><span class="gtag">GIF</span></button>`;
+  return `<button class="thb thg" data-a="gif" data-v="${esc(id)}" aria-label="Ver GIF de ${esc(EX[id].n)}"><img class="th" loading="lazy" decoding="async" width="48" height="48" src="${esc(gifPoster(id))}" alt="" onerror="if(this.src!=='${esc(u)}')this.src='${esc(u)}';else this.parentNode.remove()"><span class="gtag">▶ GIF</span></button>`;
 }
 /* ---------- Miniatura do exercício (abre o mesmo exemplo da Biblioteca) ---------- */
 function exThumb(id){
@@ -2505,7 +2513,7 @@ function vHome(){
   else corpo=`<div class="card"><span class="lab">${lab}</span><h2 style="margin:6px 0 8px">${esc(p.n)}</h2>
     <span class="tag">${p.ex.length} exercícios</span><span class="tag">${feitas}/${total} séries concluídas</span>
     <div class="bar"><i style="width:${total?feitas/total*100:0}%"></i></div>
-    ${p.ex.map(e=>{const c=doneN(S.dia,e);return `<div class="ex"><div class="row sp"><div class="exh">${exThumb(e.id)}<div style="min-width:0;flex:1">${exNome(e.id)}<div class="mu" style="font-size:12px">${e.s} × ${esc(e.r)} · descanso ${e.d}s</div></div>${exGif(e.id)}</div><span class="${c===e.s?"tag-done":"mu"}" style="flex-shrink:0">${c}/${e.s}${c===e.s?" ✓":""}</span></div>${serieChips(S.dia,e)}</div>`}).join("")}
+    ${(gifPrefetch(p.ex.map(e=>e.id)),"")}${p.ex.map(e=>{const c=doneN(S.dia,e);return `<div class="ex"><div class="row sp"><div class="exh">${exThumb(e.id)}<div style="min-width:0;flex:1">${exNome(e.id)}<div class="mu" style="font-size:12px">${e.s} × ${esc(e.r)} · descanso ${e.d}s</div></div>${exGif(e.id)}</div><span class="${c===e.s?"tag-done":"mu"}" style="flex-shrink:0">${c}/${e.s}${c===e.s?" ✓":""}</span></div>${serieChips(S.dia,e)}</div>`}).join("")}
     ${feitas?`<button class="btn w" style="margin-top:12px" data-a="shtreino">📤 Compartilhar treino</button>`:""}
     </div>`;
   return `<div class="hello"><button data-a="tab" data-v="prf" aria-label="Abrir perfil" style="padding:0;border-radius:50%">${avHtml()}</button><div style="min-width:0">${helloTxt()}</div></div>${pendBanner()}${coachCard()}${novoTreinoCard()}${netBar()}${wkStrip()}${corpo}${achResumo()}<button class="lk" data-a="adm">Modo admin</button>`;
@@ -2576,7 +2584,7 @@ function modalDet(){
   return `<div class="ov" data-a="fechar"><div class="sheet" role="dialog" aria-modal="true">
   <div class="row sp"><div><h2>${esc(x.n)}</h2><div class="mu">${esc(x.g)} · ${esc(x.e)}</div></div><button class="ib" data-a="fechar" aria-label="Fechar">✕</button></div>
   ${(()=>{const u=photoUrls(x);return u.length?`<img class="foto" src="${esc(u[0])}" data-c="${esc(JSON.stringify(u))}" data-i="0" data-orig="${esc(u[u.length-1])}" decoding="async" fetchpriority="high" alt="${esc(x.n)}" data-a="zoom" role="button" tabindex="0" title="Toque para ampliar" onerror="imgErr(this)"><p class="zhint" id="zhint">Toque na foto para ampliar</p>`:""})()}
-  ${gifUrl(x.id)?`<h3 style="margin-top:14px">Movimento (GIF)</h3><img class="foto" src="${esc(gifUrl(x.id))}" alt="${esc(x.n)} em movimento" data-a="gif" data-v="${esc(x.id)}" role="button" tabindex="0" loading="lazy" style="background:#fff" onerror="this.previousElementSibling.remove();this.remove()">`:""}
+  ${gifUrl(x.id)?`<h3 style="margin-top:14px">Movimento (GIF)</h3><div class="gifbox" data-a="gif" data-v="${esc(x.id)}" role="button" tabindex="0" title="Toque para ampliar"><img src="${esc(gifPoster(x.id))}" alt="${esc(x.n)} em movimento" decoding="async" data-hd="${esc(gifUrl(x.id))}" onload="if(this.dataset.hd){const h=this.dataset.hd;this.dataset.hd='';const i=new Image();i.onload=()=>{this.src=h;this.parentNode.classList.add('ok')};i.src=h}" onerror="this.closest('.gifbox').previousElementSibling.remove();this.closest('.gifbox').remove()"><span class="gifld">carregando movimento…</span></div>`:""}
   <div id="fanim" style="display:${photoUrls(x).length?"none":"block"}">
   <svg class="anim" viewBox="0 0 200 170" aria-label="Demonstração esquemática">
     <circle cx="100" cy="30" r="12" fill="none" stroke="var(--g)" stroke-width="3"/>
@@ -3042,7 +3050,7 @@ document.addEventListener("click",e=>{
     case"avdel":removerFoto();return;
     case"avadj":if(AV.url)abrirAjuste(AV.url.split("?")[0]);return;
     case"zoom":openZoom(el.dataset.orig||el.currentSrc||el.src,el.alt);return;
-    case"gif":{const u=gifUrl(v);if(u)openZoom(u,EX[v]?EX[v].n:"");return}
+    case"gif":{const u=gifUrl(v);if(u)openZoom(u,EX[v]?EX[v].n:"",{poster:gifPoster(v),up:true,gif:true});return}
     case"chkap":boot();return;
     case"adm":S.adm={step:"pw",pw:"",users:[],err:"",busy:false};break;
     case"admclose":S.adm=null;setTimeout(checarPendentes,300);break;
