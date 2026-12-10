@@ -488,8 +488,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261210e";
-const NOVIDADE="GIFs dos exercícios em alta definição: toque no GIF para ver o movimento nítido em tela cheia.";
+const BUILD="20261210f";
+const NOVIDADE="GIFs dos exercícios em alta definição: na página do exercício e ao tocar no GIF, o movimento aparece nítido.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
@@ -2594,7 +2594,7 @@ function modalDet(){
   return `<div class="ov" data-a="fechar"><div class="sheet" role="dialog" aria-modal="true">
   <div class="row sp"><div><h2>${esc(x.n)}</h2><div class="mu">${esc(x.g)} · ${esc(x.e)}</div></div><button class="ib" data-a="fechar" aria-label="Fechar">✕</button></div>
   ${(()=>{const u=photoUrls(x);return u.length?`<img class="foto" src="${esc(u[0])}" data-c="${esc(JSON.stringify(u))}" data-i="0" data-orig="${esc(u[u.length-1])}" decoding="async" fetchpriority="high" alt="${esc(x.n)}" data-a="zoom" role="button" tabindex="0" title="Toque para ampliar" onerror="imgErr(this)"><p class="zhint" id="zhint">Toque na foto para ampliar</p>`:""})()}
-  ${gifUrl(x.id)?`<h3 style="margin-top:14px">Movimento (GIF)</h3><div class="gifbox" data-a="gif" data-v="${esc(x.id)}" role="button" tabindex="0" title="Toque para ampliar"><img src="${esc(gifPoster(x.id))}" alt="${esc(x.n)} em movimento" decoding="async" data-hd="${esc(gifUrl(x.id))}" onload="if(this.dataset.hd){const h=this.dataset.hd;this.dataset.hd='';const i=new Image();i.onload=()=>{this.src=h;this.parentNode.classList.add('ok')};i.src=h}" onerror="this.closest('.gifbox').previousElementSibling.remove();this.closest('.gifbox').remove()"><span class="gifld">carregando movimento…</span></div>`:""}
+  ${gifUrl(x.id)?`<h3 style="margin-top:14px">Movimento (GIF)</h3><div class="gifbox" data-a="gif" data-v="${esc(x.id)}" role="button" tabindex="0" title="Toque para ampliar"><img src="${esc(gifPoster(x.id))}" alt="${esc(x.n)} em movimento" decoding="async" data-hd="${esc(gifHD(x.id))}" data-lt="${esc(gifUrl(x.id))}" onload="if(this.dataset.hd){const h=this.dataset.hd;this.dataset.hd='';const i=new Image();i.onload=()=>{this.src=i.src;this.parentNode.classList.add('ok')};i.onerror=()=>{if(i.src!==this.dataset.lt)i.src=this.dataset.lt};i.src=h}" onerror="this.closest('.gifbox').previousElementSibling.remove();this.closest('.gifbox').remove()"><span class="gifld">carregando movimento…</span></div>`:""}
   <div id="fanim" style="display:${photoUrls(x).length?"none":"block"}">
   <svg class="anim" viewBox="0 0 200 170" aria-label="Demonstração esquemática">
     <circle cx="100" cy="30" r="12" fill="none" stroke="var(--g)" stroke-width="3"/>
