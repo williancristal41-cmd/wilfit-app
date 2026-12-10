@@ -481,8 +481,8 @@ const EX={};CAT.forEach(x=>EX[x.id]=x);
 /* ---------- Dados: cache local + nuvem (Supabase) ---------- */
 /* Aviso de versão nova: quando o app é atualizado, quem está com a versão antiga vê "Novidade disponível" com um botão para abrir a nova.
    A cada publicação: trocar BUILD e escrever em NOVIDADE o que mudou (é a frase mostrada aos alunos). */
-const BUILD="20261210b";
-const NOVIDADE="Economia de bateria: o GPS agora só liga quando você inicia uma corrida ou caminhada e desliga assim que a atividade termina.";
+const BUILD="20261210c";
+const NOVIDADE="Cardio: contador de passos nas corridas e caminhadas, GPS mais preciso e que só desliga quando você encerra a atividade (pode abrir o app de música sem medo). E o registro manual ficou mais simples: só data, horário, distância e tempo.";
 async function checarVersao(){
   try{
     if(!/^https?:/.test(location.protocol))return;const nv=document.getElementById("nova");if(nv&&!nv.querySelector("a[href='#']"))return;
@@ -1460,6 +1460,7 @@ function cardioItem(x,i){
   if(+x.km>0){ch.push(`📏 <b>${nf(x.km,2)} km</b>`);ch.push(usaPace(x.t)?`⚡ <b>${pace(x.min,x.km)}</b>`:`🚀 <b>${nf(vel(x))} km/h</b>`)}
   ch.push(`🔥 <b>${nf(kcalDe(x),0)} kcal</b>${+x.kcal>0?"":" <span class='mu'>(est.)</span>"}`);
   if(+x.fc>0)ch.push(`❤️ <b>${x.fc} bpm</b>`);
+  if(+x.passos>0)ch.push(`👣 <b>${(+x.passos).toLocaleString("pt-BR")}</b>`);
   if(x.gps)ch.push("🛰️ GPS"+(x.elev?" · ⛰️ +"+x.elev+" m":""));
   if(+x.rpe>0)ch.push(esc(RPE[+x.rpe]));
   return `<div class="card cit" data-a="ativ" data-v="${i}" role="button" tabindex="0" style="cursor:pointer"><div class="row" style="gap:10px"><div class="cico">${tp.i}</div><div style="flex:1;min-width:0"><b>${esc(x.nome||x.t)}</b><div class="mu">${x.nome?esc(x.t)+" · ":""}${dataBR(x.date)}${x.hr?" às "+esc(x.hr):""}</div></div><span class="mu" aria-hidden="true">›</span></div>
@@ -1489,7 +1490,6 @@ function vCardio(){
   const rsel=S.rotaSel&&U().rotas.find(r=>r.id===S.rotaSel);if(S.rotaSel&&!rsel)S.rotaSel=null;
   const mm=[];if(rec.km)mm.push(`<span class="chipx">📏 Maior distância: <b>${nf(rec.km.km,2)} km</b></span>`);if(rec.min)mm.push(`<span class="chipx">⏱️ Mais tempo: <b>${durFmt(rec.min.min)}</b></span>`);if(rec.pc)mm.push(`<span class="chipx">⚡ Melhor pace: <b>${pace(rec.pc.min,rec.pc.km)}</b></span>`);if(rec.el)mm.push(`<span class="chipx">⛰️ Maior subida: <b>+${rec.el.elev} m</b></span>`);if(rec.sem)mm.push(`<span class="chipx">📅 Melhor semana: <b>${nf(rec.sem.km,1)} km</b></span>`);
   const avisoH=S.cfAviso?`<p class="gaviso">${esc(S.cfAviso)}</p>`:"";
-  const velH=tp.d&&!(f.t==="Elíptico")?`<div><label class="lbl">Velocidade média (km/h)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-f="cf" data-k="vel" value="${esc(f.vel||"")}" placeholder="Calcula a distância"></div>`:"<div></div>";
   return `<h1>Cardio</h1><p class="mu">Registre e acompanhe suas sessões.</p>${novo}
   <div class="g2s"><div class="stat"><b>${r7.n}</b><span>Sessões (7 dias)</span></div><div class="stat"><b>${durFmt(r7.min)}</b><span>Tempo (7 dias)</span></div><div class="stat"><b>${nf(r7.km)}</b><span>Km (7 dias)</span></div><div class="stat"><b>${nf(r7.kcal,0)}</b><span>Kcal (7 dias)</span></div></div>
   <p class="mu" style="margin-top:8px">Últimos 30 dias: ${r30.n} sessões · ${durFmt(r30.min)} · ${nf(r30.km)} km · ${nf(r30.kcal,0)} kcal</p>
@@ -1502,16 +1502,8 @@ function vCardio(){
   <div class="g2"><button class="btn pri" data-a="gpsini" data-v="Corrida">🏃 Corrida</button><button class="btn pri" data-a="gpsini" data-v="Caminhada">🚶 Caminhada</button></div></div>${cardioRotasHtml()}`:""}
   <div class="card"><h3 style="margin-top:0">${S.cfEdit!=null?"Editar sessão":"Registro manual"}</h3>
   <label class="lbl">Atividade</label><div class="tipos">${CTIPOS.filter(x=>CVIS.includes(x.n)||x.n===f.t).map(x=>`<button class="tipo ${f.t===x.n?"on":""}" data-a="cft" data-v="${esc(x.n)}"><span>${x.i}</span>${esc(x.n)}</button>`).join("")}</div>
-  <label class="lbl">Nome (opcional)</label><input data-f="cf" data-k="nome" value="${esc(f.nome||"")}" placeholder="Ex.: Esteira da academia" maxlength="40">
-  <div class="g2"><div><label class="lbl">Data</label><input type="date" data-f="cf" data-k="date" value="${esc(f.date)}" max="${isoLocal(new Date())}"></div><div><label class="lbl">Início</label><input type="time" data-f="cf" data-k="hr" value="${esc(f.hr)}"></div></div>
-  <div class="g2"><div><label class="lbl">Duração (min) *</label><input type="number" inputmode="decimal" min="1" data-f="cf" data-k="min" value="${esc(f.min)}" placeholder="Ex.: 30"></div>${tp.d?`<div><label class="lbl">Distância (km)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-f="cf" data-k="km" value="${esc(f.km)}" placeholder="Ex.: 5"></div>`:`<div><label class="lbl">Intensidade</label><select data-f="cf" data-k="int">${INTS.map(a=>`<option value="${a[0]}" ${f.int===a[0]?"selected":""}>${a[1]}</option>`).join("")}</select></div>`}</div>
-  ${tp.d?`<div class="g2">${velH}<div><label class="lbl">Intensidade</label><select data-f="cf" data-k="int">${INTS.map(a=>`<option value="${a[0]}" ${f.int===a[0]?"selected":""}>${a[1]}</option>`).join("")}</select></div></div>
-  <div class="g2">${tp.inc?`<div><label class="lbl">Inclinação (%)</label><input type="number" inputmode="decimal" step="0.5" min="0" max="30" data-f="cf" data-k="incl" value="${esc(f.incl)}" placeholder="0"></div>`:"<div></div>"}${f.t==="Bike ergométrica"||f.t==="Bicicleta"?`<div><label class="lbl">Nível / resistência</label><input data-f="cf" data-k="res" value="${esc(f.res||"")}" placeholder="Ex.: 8" maxlength="10"></div>`:"<div></div>"}</div>`:""}
-  <div class="g2"><div><label class="lbl">FC média (bpm)</label><input type="number" inputmode="numeric" min="30" max="230" data-f="cf" data-k="fc" value="${esc(f.fc)}" placeholder="Opcional"></div><div><label class="lbl">FC máxima (bpm)</label><input type="number" inputmode="numeric" min="30" max="240" data-f="cf" data-k="fcmax" value="${esc(f.fcmax)}" placeholder="Opcional"></div></div>
-  <label class="lbl" style="margin-top:10px">Calorias (kcal)</label><input type="number" inputmode="numeric" min="0" data-f="cf" data-k="kcal" value="${esc(f.kcal)}" placeholder="${kA?"Estimado: "+kA+" kcal":"Calculado automaticamente"}">
-  <p class="mu" id="cfprev" style="margin-top:6px;font-size:12px">${cfPrevTxt(prev)}</p>
-  <label class="lbl" style="margin-top:10px">Como você se sentiu?</label><div class="pills" style="margin-top:4px">${[5,4,3,2,1].map(n=>`<button class="pill ${+f.rpe===n?"on":""}" data-a="cfrpe" data-v="${n}">${RPE[n]}</button>`).join("")}</div>
-  <label class="lbl">Observações</label><input data-f="cf" data-k="obs" value="${esc(f.obs)}" placeholder="Ex.: treino intervalado, percurso no parque" maxlength="140">
+  <div class="g2"><div><label class="lbl">Data</label><input type="date" data-f="cf" data-k="date" value="${esc(f.date)}" max="${isoLocal(new Date())}"></div><div><label class="lbl">Horário</label><input type="time" data-f="cf" data-k="hr" value="${esc(f.hr)}"></div></div>
+  <div class="g2">${tp.d?`<div><label class="lbl">Distância (km)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-f="cf" data-k="km" value="${esc(f.km)}" placeholder="Ex.: 5"></div>`:""}<div><label class="lbl">Tempo (min)</label><input type="number" inputmode="decimal" min="1" data-f="cf" data-k="min" value="${esc(f.min)}" placeholder="Ex.: 30"></div></div>
   ${avisoH}<button class="btn pri w" style="margin-top:12px" data-a="crg">${S.cfAviso?"Salvar mesmo assim":S.cfEdit!=null?"Salvar alterações":"Registrar sessão"}</button>
   ${S.cfEdit!=null?`<button class="btn w" style="margin-top:8px" data-a="cfcancel">Cancelar edição</button>`:""}</div>
   ${cardioHistHtml()}`;
@@ -1525,7 +1517,7 @@ function cfPrevTxt(x){
 }
 function salvarCardio(){
   const f=S.cf,min=parseFloat(String(f.min).replace(",","."));
-  if(!(min>0)){toast("Informe a duração em minutos");return false}
+  if(!(min>0)){toast("Informe o tempo em minutos");return false}
   const num=k=>{const v=parseFloat(String(f[k]||"").replace(",","."));return v>0?v:0};
   const tp=CT(f.t);let km=tp.d?num("km"):0;if(tp.d&&!(km>0)&&num("vel")>0)km=num("vel")*min/60;km=Math.round(km*100)/100;
   /* validação: valores improváveis pedem uma segunda confirmação */
@@ -1538,9 +1530,10 @@ function salvarCardio(){
   if(num("fc")&&num("fcmax")&&num("fc")>num("fcmax"))av.push("FC média maior que a FC máxima");
   if(av.length){const sig=JSON.stringify([f.t,min,km,num("fc"),num("fcmax")]);if(S.cfAvisoSig!==sig){S.cfAvisoSig=sig;S.cfAviso="Confira: "+av.join("; ")+". Corrija ou toque em “Salvar mesmo assim”.";return false}}
   S.cfAviso="";S.cfAvisoSig="";
-  const item={id:(S.cfEdit!=null&&U().cardio[S.cfEdit]&&U().cardio[S.cfEdit].id)||("c"+Date.now().toString(36)),t:f.t,date:f.date||isoLocal(new Date()),hr:f.hr||"",min,km,kcal:Math.round(num("kcal")),fc:Math.round(num("fc")),fcmax:Math.round(num("fcmax")),int:f.int||"moderada",incl:tp.inc?num("incl"):0,rpe:+f.rpe||0,obs:String(f.obs||"").slice(0,140)};
+  const velho=S.cfEdit!=null&&U().cardio[S.cfEdit]?U().cardio[S.cfEdit]:null;
+  const item={id:(velho&&velho.id)||("c"+Date.now().toString(36)),t:f.t,date:f.date||isoLocal(new Date()),hr:f.hr||"",min,km,kcal:Math.round(num("kcal")),passos:Math.min(200000,Math.round(num("passos"))),fc:Math.round(num("fc")),fcmax:Math.round(num("fcmax")),int:f.int||"moderada",incl:tp.inc?num("incl"):0,rpe:+f.rpe||0,obs:String(f.obs||"").slice(0,140)};
   if(String(f.nome||"").trim())item.nome=String(f.nome).trim().slice(0,40);if(String(f.res||"").trim())item.res=String(f.res).trim().slice(0,10);
-  if(S.cfEdit!=null&&U().cardio[S.cfEdit]){const o=U().cardio[S.cfEdit];["gps","rota","rv","splits","elev","acc","alt","pausas","planoId"].forEach(k=>{if(o[k]!==undefined)item[k]=o[k]});U().cardio[S.cfEdit]=item;toast("Sessão atualizada ✓")}
+  if(velho){U().cardio[S.cfEdit]=Object.assign({},velho,{t:item.t,date:item.date,hr:item.hr,min:item.min,km:item.km});toast("Sessão atualizada ✓")}
   else{U().cardio.push(item);coachBalao(coachFala("cardio"),"🏃 Cardio registrado");S.shNovo=U().cardio.length-1}
   S.cfEdit=null;S.cf=novoCF(f.t);checkAch();return true;
 }
@@ -1577,7 +1570,7 @@ Kalman.prototype.ok=function(la,lg,acc,t){acc=Math.max(1,acc);
 /* -- estado da sessão em andamento (salvo no aparelho a cada ponto) -- */
 let G=null;
 function gpsNovo(t){return{t,kmPts:[],rumo:null,ini:0,hr:"",acum:0,seg:null,pts:[],dist:0,splits:[],prox:1000,ultSplit:0,elev:0,alt:null,accs:[],ultFix:null,watch:null,kf:null,estado:"pronto",sinal:null,vs:[],pausas:[],altp:[],rpe:0,nome:null,obs:"",planoId:null}}
-function gpsCopia(){const c=Object.assign({},G);["watch","kf","ultFix","map","lyr","d","tick","contT","cont","auto","descConf","seguiu","opt","paradoDesde","apRef","aviso","trava","ultLeit","autoPausa"].forEach(k=>delete c[k]);return c}
+function gpsCopia(){const c=Object.assign({},G);["watch","kf","ultFix","map","lyr","d","tick","contT","cont","auto","descConf","seguiu","opt","passos","passosEst","paradoDesde","apRef","aviso","trava","ultLeit","autoPausa"].forEach(k=>delete c[k]);return c}
 function gpsSalvarLocal(){if(!G)return;try{store.set(GPS_KEY,JSON.stringify(gpsCopia()))}catch(e){}gpsSalvarRemoto()}
 let GPS_REM=0;
 async function gpsSalvarRemoto(forcar){
@@ -1661,7 +1654,7 @@ function gpsAbrir(t,retomar,planoId){
   <div class="ghud" id="ghud">
     <div class="row sp"><b class="gtit">${CT(G.t).i} ${esc(G.t)}</b><span class="gsin" id="gsin">Procurando sinal…</span><button class="ib" data-g="lock" id="glockbt" aria-label="Travar a tela" style="display:none">🔒</button></div>
     <div class="gbig" id="gtempo">0:00</div>
-    <div class="gst"><div><b id="gdist">0,00</b><span>km</span></div><div><b id="gpm">--:--</b><span>pace médio</span></div><div><b id="gpa">--:--</b><span>pace atual</span></div><div><b id="gvel">0,0</b><span>km/h</span></div></div>
+    <div class="gst"><div><b id="gdist">0,00</b><span>km</span></div><div><b id="gpm">--:--</b><span>pace médio</span></div><div><b id="gpa">--:--</b><span>pace atual</span></div><div><b id="gpas">0</b><span>passos</span></div></div>
     <p class="gdica" id="gdica"></p>
   </div>
   <div class="gctl"><div id="gopt"></div><div class="gbt" id="gbt"></div></div>
@@ -1679,7 +1672,7 @@ function gpsAbrir(t,retomar,planoId){
   const zera=()=>{clearTimeout(tl);tl=null;bar.style.transition="none";bar.style.width="0"};
   lk.addEventListener("pointerdown",e=>{e.preventDefault();bar.style.transition="width 2s linear";bar.style.width="100%";tl=setTimeout(()=>{zera();gpsTravar(false)},2000)});
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>lk.addEventListener(ev,zera));
-  gpsBotoes();gpsMapa();gpsIniciarWatch();acordar(true);
+  gpsBotoes();gpsMapa();gpsIniciarWatch();acordar(true);if(retomar&&G.estado!=="pronto")passosLigar();
   G.tick=setInterval(gpsPintar,1000);gpsPintar();
 }
 const GPS_OPT_KEY="wilfit_gps_opt";
@@ -1708,7 +1701,7 @@ function gpsResumoHtml(){
   const per=new Date(G.ini||Date.now()).getHours(),nomePad=G.t+(per<12?" da manhã":per<18?" da tarde":" da noite");
   if(G.nome==null)G.nome=nomePad;
   const curta=tm<60000||km<0.05,kc=kcalAuto({t:G.t,min,km,int:"moderada"});
-  const ch=[["📏",nf(km,2)+" km"],["⏱️",segFmt(tm)],["⚡",paceSeg(km>0?tm/1000/km:NaN)+"/km"],["🔥","≈ "+kc+" kcal"]].concat(G.elev?[["⛰️","+"+Math.round(G.elev)+" m"]]:[]);
+  const ch=[["👣",passosTot().toLocaleString("pt-BR")+" passos"],["📏",nf(km,2)+" km"],["⏱️",segFmt(tm)],["⚡",paceSeg(km>0?tm/1000/km:NaN)+"/km"],["🔥","≈ "+kc+" kcal"]].concat(G.elev?[["⛰️","+"+Math.round(G.elev)+" m"]]:[]);
   return `<div class="gres"><div class="row sp"><b>Resumo da atividade</b></div>
   <div class="chips" style="margin:6px 0 10px">${ch.map(c=>`<span class="chipx">${c[0]} <b>${c[1]}</b></span>`).join("")}</div>
   ${curta?`<p class="gaviso">Atividade muito curta (mínimo 1 minuto e 50 m): não dá para salvar. Continue ou descarte.</p>`:""}
@@ -1735,12 +1728,12 @@ function gpsAcao(a,v){
   if(a==="auto"||a==="ap"||a==="voz"||a==="nome"||a==="obs")return;
   if(a==="lock"){gpsTravar(true);return}
   if(a==="rpe"){G.rpe=+G.rpe===+v?0:+v;gpsBotoes();return}
-  if(a==="ini"){clearTimeout(G.contT);G.cont=0;G.ini=Date.now();G.hr=nowHM();G.seg=Date.now();G.estado="rodando";G.pts=[];G.vs=[];G.dist=0;G.ultFix=null;G.pausas=[];G.altp=[];G.paradoDesde=null;if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}gpsFalar("Atividade iniciada");gpsSalvarLocal()}
+  if(a==="ini"){passosLigar();G.passos=0;G.passosEst=0;clearTimeout(G.contT);G.cont=0;G.ini=Date.now();G.hr=nowHM();G.seg=Date.now();G.estado="rodando";G.pts=[];G.vs=[];G.dist=0;G.ultFix=null;G.pausas=[];G.altp=[];G.paradoDesde=null;if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}gpsFalar("Atividade iniciada");gpsSalvarLocal()}
   else if(a==="pausa"){gpsPausar(false);return}
   else if(a==="volta"){gpsRetomada(false);return}
-  else if(a==="fim"){if(G.seg){G.acum+=Date.now()-G.seg;G.seg=null}gpsPararWatch();acordar(false);G.estado="conf";G.nome=null;G.aviso="";G.descConf=0;gpsTravar(false);gpsFalar("Atividade finalizada. "+nf(G.dist/1000,2)+" quilômetros.");gpsSalvarLocal();gpsSalvarRemoto(true);gpsBotoes();gpsPintar();
+  else if(a==="fim"){if(G.seg){G.acum+=Date.now()-G.seg;G.seg=null}gpsPararWatch();passosDesligar();acordar(false);G.estado="conf";G.nome=null;G.aviso="";G.descConf=0;gpsTravar(false);gpsFalar("Atividade finalizada. "+nf(G.dist/1000,2)+" quilômetros.");gpsSalvarLocal();gpsSalvarRemoto(true);gpsBotoes();gpsPintar();
     setTimeout(()=>{if(G&&G.map&&G.pts.length>1){const c=G.d.querySelector(".gctl");G.map.enquadrar(G.pts,26,(c?c.offsetHeight:260)+6,20)}},60);return}
-  else if(a==="volta2"){if(G.watch==null)gpsIniciarWatch();acordar(true);G.seg=Date.now();G.estado="rodando";G.ultFix=null;G.aviso="";G.map&&(G.map.seguir=true);gpsSalvarLocal()}
+  else if(a==="volta2"){if(G.watch==null)gpsIniciarWatch();passosLigar();acordar(true);G.seg=Date.now();G.estado="rodando";G.ultFix=null;G.aviso="";G.map&&(G.map.seguir=true);gpsSalvarLocal()}
   else if(a==="salvar"){gpsSalvar();return}
   else if(a==="desc"){if(G.descConf){gpsFechar(true);toast("Atividade descartada");return}G.descConf=1;gpsBotoes();return}
   else if(a==="sair"){gpsFechar(true);return}
@@ -1756,6 +1749,31 @@ function gpsContagem(){
     G.contT=setTimeout(()=>{if(!ok())return;G.cont--;if(G.cont===0)gpsAcao("ini");else passo()},1000)};
   passo();
 }
+
+/* ---------- Contador de passos (acelerômetro do celular) ----------
+   Conta os passos pelo movimento do aparelho enquanto a atividade está rodando.
+   Se o sensor parar (app em segundo plano, aparelho sem sensor), estima pelos metros andados e pela altura. */
+const PS={on:false,g:9.81,lp:0,acima:false,ult:0,mov:0,f:null};
+function passadaM(){const a=+((U()&&U().prof&&U().prof.alt)||0)/100,run=G&&G.t==="Corrida";return a>1.2&&a<2.3?a*(run?0.65:0.415):(run?1.05:0.72)}
+async function passosLigar(){
+  if(PS.on||!("DeviceMotionEvent" in window))return;
+  PS.f=e=>{
+    const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+    const m=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z),t=e.timeStamp||performance.now();PS.mov=Date.now();
+    PS.g=PS.g*0.97+m*0.03;const din=m-PS.g;PS.lp=PS.lp*0.6+din*0.4;PS.pk=Math.max(PS.lp,(PS.pk||0)*0.995);
+    if(!G||G.estado!=="rodando")return;
+    const lim=Math.max(G.t==="Corrida"?1.2:0.7,PS.pk*0.45); /* limite se adapta à força do passo */
+    if(!PS.acima&&PS.lp>lim){PS.acima=true;const dtp=t-PS.ult;if(dtp>260&&dtp<2000||PS.ult===0){G.passos=(G.passos||0)+1}PS.ult=t}
+    else if(PS.acima&&PS.lp<lim*0.3)PS.acima=false;
+  };
+  window.addEventListener("devicemotion",PS.f);PS.on=true;
+  /* iPhone pede permissão para o sensor de movimento (precisa ser no toque em Iniciar) */
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  try{if(ios&&typeof DeviceMotionEvent.requestPermission==="function"){const r=await DeviceMotionEvent.requestPermission();if(r==="denied")passosDesligar()}}catch(e){}
+}
+function passosDesligar(){if(PS.f)window.removeEventListener("devicemotion",PS.f);PS.on=false;PS.f=null;PS.ult=0}
+function passoGap(d){if(!G)return;if(!PS.on||Date.now()-PS.mov>3000)G.passosEst=(G.passosEst||0)+d/passadaM()}
+const passosTot=()=>G?Math.round((G.passos||0)+(G.passosEst||0)):0;
 function gpsPararWatch(){if(G&&G.watch!=null){try{navigator.geolocation.clearWatch(G.watch)}catch(e){}G.watch=null}}
 function gpsIniciarWatch(){
   G.watch=navigator.geolocation.watchPosition(gpsPonto,err=>{
@@ -1771,7 +1789,9 @@ function gpsPonto(pos){
   /* retoma sozinho quando a pausa foi automática e a pessoa voltou a se mover */
   if(G.estado==="pausado"&&G.autoPausa&&acc<=GPS_ACC_MAX){const mov=(c.speed!=null&&c.speed>1.4)||(G.apRef&&hav(G.apRef,G.posAtual)>15);if(mov)return gpsRetomada(true)}
   if(G.estado!=="rodando")return gpsPintar();
-  if(acc>GPS_ACC_MAX)return gpsPintar();
+  /* precisão: leituras boas (≤ 20 m) sempre; medianas (até 35 m) só se faltar ponto bom há 8 s */
+  if(acc>35||(acc>20&&G.ultBom&&Date.now()-G.ultBom<8000))return gpsPintar();
+  if(acc<=20)G.ultBom=Date.now();
   /* pausa automática: parado por mais de 10 s */
   if(G.opt&&G.opt.ap&&c.speed!=null&&isFinite(c.speed)){
     if(c.speed<0.6){if(!G.paradoDesde)G.paradoDesde=Date.now();else if(Date.now()-G.paradoDesde>10000&&gpsTempo()>20000)return gpsPausar(true)}
@@ -1781,8 +1801,10 @@ function gpsPonto(pos){
   const vk=(c.speed!=null&&isFinite(c.speed))?c.speed*3.6:null;
   if(!u){G.pts.push(p);G.vs.push(Math.round((vk||0)*10)/10);G.ultFix=p;G.accs.push(acc);gpsAlt(c);gpsSalvarLocal();return gpsPintar()}
   const d=hav(u,p),dt=(t-u[2])/1000;
-  if(d<Math.max(3,acc*0.4))return gpsPintar();                     /* tremida parada no lugar */
+  if(d<Math.max(2.5,acc*0.35))return gpsPintar();                   /* tremida parada no lugar */
   if(dt>0&&d/dt*3.6>(GPS_VEL_MAX[G.t]||32))return gpsPintar();       /* salto impossível */
+  if(vk!=null&&dt>0&&dt<15&&d/dt*3.6>vk*2.5+8)return gpsPintar();     /* salto: muito acima da velocidade medida pelo GPS */
+  passoGap(d);
   if(!(c.heading!=null&&isFinite(c.heading)&&(c.speed||0)>0.6))G.rumo=rumoEntre(u,p);
   G.pts.push(p);G.vs.push(Math.round((vk!=null?vk:(dt>0?d/dt*3.6:0))*10)/10);G.ultFix=p;G.dist+=d;G.accs.push(acc);gpsAlt(c);
   while(G.dist>=G.prox){const tm=gpsTempo(),seg=Math.round((tm-G.ultSplit)/1000),n=G.splits.length+1;G.splits.push(seg);(G.kmPts=G.kmPts||[]).push([p[0],p[1]]);G.ultSplit=tm;G.prox+=1000;
@@ -1798,7 +1820,7 @@ function gpsPintar(){
   if(!G||!G.d)return;const $g=id=>G.d.querySelector(id),tm=gpsTempo(),km=G.dist/1000;
   $g("#gtempo").textContent=segFmt(tm);$g("#gdist").textContent=km.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
   $g("#gpm").textContent=km>0.05&&tm>15000?paceSeg(tm/1000/km):"--:--";$g("#gpa").textContent=G.estado==="rodando"?paceSeg(gpsPaceAtual()):"--:--";
-  $g("#gvel").textContent=tm>15000?(km/(tm/3600000)).toLocaleString("pt-BR",{maximumFractionDigits:1}):"0,0";
+  $g("#gpas").textContent=passosTot().toLocaleString("pt-BR");
   const s=$g("#gsin");
   if(G.ultLeit&&Date.now()-G.ultLeit>15000&&s.textContent!=="Sem permissão"){s.textContent="▁ Sem sinal";s.className="gsin ruim"}
   else if(G.sinal!=null&&s.textContent!=="Sem permissão"){const a=Math.round(G.sinal),n=a<=10?3:a<=GPS_ACC_MAX?2:1;s.textContent=(n===3?"▂▄▆ ótimo":n===2?"▂▄ bom":"▂ fraco")+" ±"+a+" m";s.className="gsin "+(n===3?"bom":n===2?"med":"ruim")}
@@ -1965,14 +1987,14 @@ function gpsSalvar(){
   const rota=polyEnc(S2),rv=S2.map(p=>Math.round((p[3]||0)*10));
   const acc=G.accs.length?Math.round(G.accs.reduce((a,b)=>a+b,0)/G.accs.length):0;
   const ap=G.altp||[],passo=Math.max(1,Math.ceil(ap.length/60)),alt=ap.filter((_,i)=>i%passo===0);
-  const item={id:"c"+Date.now().toString(36),t:G.t,date:isoLocal(new Date(G.ini||Date.now())),hr:G.hr,min:Math.round(tm/6000)/10,km,kcal:0,fc:0,fcmax:0,int:"moderada",incl:0,rpe:+G.rpe||0,obs:String(G.obs||"").slice(0,140),nome:String(G.nome||"").trim().slice(0,40),gps:1,rota,rv,splits:G.splits.slice(0,100),elev:Math.round(G.elev),acc};
+  const item={id:"c"+Date.now().toString(36),t:G.t,date:isoLocal(new Date(G.ini||Date.now())),hr:G.hr,min:Math.round(tm/6000)/10,km,kcal:0,fc:0,fcmax:0,int:"moderada",incl:0,rpe:+G.rpe||0,obs:String(G.obs||"").slice(0,140),nome:String(G.nome||"").trim().slice(0,40),gps:1,rota,rv,splits:G.splits.slice(0,100),passos:passosTot(),elev:Math.round(G.elev),acc};
   if(alt.length>3)item.alt=alt;if(G.pausas&&G.pausas.length)item.pausas=G.pausas.slice(0,30);if(G.planoId)item.planoId=G.planoId;
   U().cardio.push(item);S.shNovo=U().cardio.length-1;
   gpsFechar(true);checkAch();save();S.tab="crd";R();
   coachBalao(coachFala("cardio"),"🛰️ Rota salva: "+nf(km,2)+" km");
 }
 function gpsFechar(limpar){
-  if(!G)return;gpsPararWatch();gpsEsfriar();
+  if(!G)return;gpsPararWatch();gpsEsfriar();passosDesligar();
   clearInterval(G.tick);clearTimeout(G.contT);if(G.map)try{G.map.fim()}catch(e){}
   setTimeout(gpsAuto,400);
   G.d&&G.d.remove();if(limpar){gpsLimparLocal();gpsApagarRemoto()}G=null;acordar(false);
@@ -1983,9 +2005,7 @@ let WL=null;
 async function acordar(on){
   try{if(on&&"wakeLock" in navigator){WL=await navigator.wakeLock.request("screen")}else if(!on&&WL){await WL.release();WL=null}}catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&G&&G.d&&G.estado!=="conf")acordar(true)});
-/* tela do GPS aberta mas atividade ainda não iniciada: desliga o GPS se o app for para segundo plano */
-document.addEventListener("visibilitychange",()=>{if(!G||!G.d||G.estado!=="pronto")return;if(document.hidden){clearTimeout(G.contT);G.cont=0;gpsPararWatch()}else if(G.watch==null){gpsIniciarWatch();gpsBotoes()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&G&&G.d&&G.estado!=="conf"){acordar(true);if(G.watch==null)gpsIniciarWatch();if(G.estado!=="pronto")passosLigar()}});
 /* sessão interrompida (página recarregada / fechada sem querer) */
 function gpsPendente(){try{const o=JSON.parse(store.get(GPS_KEY)||"null");return o&&o.ini&&o.estado!=="pronto"?o:null}catch(e){return null}}
 function gpsRetomar(){const o=gpsPendente();if(!o)return;if(o.estado==="rodando"){o.acum+=o.seg?Math.min(Date.now()-o.seg,6*3600e3):0;o.seg=null;o.estado="pausado"}o.ultFix=null;gpsAbrir(o.t,o)}
@@ -2014,11 +2034,12 @@ function gpxDe(x){
   return`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="WilFit" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${nome}</name></metadata><trk><name>${nome}</name><type>${x.t==="Caminhada"?"walking":"running"}</type><trkseg>\n${tp}\n</trkseg></trk></gpx>`;
 }
 function baixarArq(nome,txt,tipo){const b=new Blob([txt],{type:tipo}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-function cfEditar(i){const x=U().cardio[i];if(!x)return;S.cfEdit=i;S.cf={t:x.t,date:x.date||isoLocal(new Date()),hr:x.hr||"",min:String(x.min||""),km:+x.km?String(x.km):"",kcal:+x.kcal?String(x.kcal):"",fc:+x.fc?String(x.fc):"",fcmax:+x.fcmax?String(x.fcmax):"",int:x.int||"moderada",incl:+x.incl?String(x.incl):"",rpe:+x.rpe?String(x.rpe):"",obs:x.obs||"",nome:x.nome||"",vel:"",res:x.res||""};S.cdel=null;S.cfAviso=""}
+function cfEditar(i){const x=U().cardio[i];if(!x)return;S.cfEdit=i;S.cf={t:x.t,date:x.date||isoLocal(new Date()),hr:x.hr||"",min:String(x.min||""),km:+x.km?String(x.km):"",kcal:+x.kcal?String(x.kcal):"",fc:+x.fc?String(x.fc):"",fcmax:+x.fcmax?String(x.fcmax):"",int:x.int||"moderada",incl:+x.incl?String(x.incl):"",rpe:+x.rpe?String(x.rpe):"",obs:x.obs||"",nome:x.nome||"",vel:"",res:x.res||"",passos:+x.passos?String(x.passos):""};S.cdel=null;S.cfAviso=""}
 async function verAtiv(i){
   const x=U().cardio[i];if(!x)return;const tp=CT(x.t),pts=x.rota?polyDec(x.rota):[],rt=dadosRitmo(x,pts);
   const ch=[["⏱️",durFmt(x.min)]];
   if(+x.km>0){ch.push(["📏",nf(x.km,2)+" km"]);ch.push(["⚡",pace(x.min,x.km)]);ch.push(["🚀",nf(vel(x))+" km/h"])}
+  if(+x.passos>0)ch.push(["👣",(+x.passos).toLocaleString("pt-BR")+" passos"]);
   ch.push(["🔥",nf(kcalDe(x),0)+" kcal"+(+x.kcal>0?"":" (est.)")]);if(x.elev)ch.push(["⛰️","+"+x.elev+" m"]);if(+x.fc>0)ch.push(["❤️",x.fc+" bpm"]);if(+x.fcmax>0)ch.push(["💓","máx "+x.fcmax]);if(+x.incl>0)ch.push(["⛰️",nf(x.incl)+"% incl."]);if(x.res)ch.push(["🎚️","nível "+esc(x.res)]);if(x.acc)ch.push(["🛰️","±"+x.acc+" m"]);
   const spl=x.splits&&x.splits.length?x.splits:null,mn=spl?Math.min(...spl):0;
   const d=document.createElement("div");d.className="ov";d.style.zIndex=150;
