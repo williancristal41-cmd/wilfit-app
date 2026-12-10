@@ -1,0 +1,1 @@
+Ramo temporário usado para enviar os GIFs ao Supabase. Pode ser apagado.
